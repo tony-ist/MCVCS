@@ -224,7 +224,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Big diffs lag client too much (see it on mcinmc/p2)
-- Ability to rotate during placement preview
 - Confirm you want to resize when there are uncommited changes
 - Removing/editing labels through overlay
 - Copy/move MCVCS config to the mod settings, not only usable from mod menu
