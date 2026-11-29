@@ -125,7 +125,7 @@ public final class BuildBrowserScreen extends Screen {
 	/** Label of the three dots in a hovered cell's top right corner, which open its menu, and of that menu's items. */
 	public static final String MORE = "More";
 	public static final String RENAME = "Rename";
-	public static final String LABEL_VERSION = "Label";
+	public static final String LABEL_VERSION = "Labels";
 	public static final String DELETE = "Delete";
 	/** Size of the three dots' button, and the space between it and the corner of the cell. */
 	private static final int MORE_WIDTH = 14;
@@ -184,7 +184,7 @@ public final class BuildBrowserScreen extends Screen {
 	/** The menu's items, top to bottom; clicked by {@link #mouseClicked} itself, since they lie over the cell's other buttons. */
 	private final Button rename = Button.builder(Component.literal(RENAME), button -> openRename()).build();
 	private final Button label = Button.builder(Component.literal(LABEL_VERSION), button -> openLabel())
-		.tooltip(Tooltip.create(Component.literal("Give a version a name, e.g. with-roof")))
+		.tooltip(Tooltip.create(Component.literal("Add, change or remove labels, e.g. with-roof")))
 		.build();
 	private final Button delete = Button.builder(Component.literal(DELETE), button -> confirmDelete()).build();
 	/** The header's three dots, and whether their menu is open; its items are clicked by {@link #mouseClicked} itself. */

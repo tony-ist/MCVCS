@@ -22,8 +22,10 @@ import tony.mcvcs.network.ChatButtons;
  * {@code /vcs label <version> <tagname>}: gives a version of the selected placement's build a tag, such as {@code 2.0.0},
  * recorded in {@code build.json}. A version may carry several tags, but a tag names one version only, so a tag that
  * already names another version is refused rather than moved. The builds overlay adds the build's name at the end,
- * {@code /vcs label <version> <tagname> <buildname>}, to label a build that need not be selected. {@code /vcs save <tagname>} tags the version it saves
- * the same way, see {@link #refusal}. {@code /vcs unlabel <tagname>} removes a tag again, leaving the version it named.
+ * {@code /vcs label <version> <tagname> <buildname>}, to label a build that need not be selected, and to change a tag
+ * in one step also the tag it replaces, {@code /vcs label <version> <tagname> <buildname> <oldtag>}, which renames the
+ * tag, moves it to another version, or both. {@code /vcs save <tagname>} tags the version it saves the same way, see
+ * {@link #refusal}. {@code /vcs unlabel <tagname> [buildname]} removes a tag again, leaving the version it named.
  */
 public final class VcsCommandTag {
 	static final VcsHelp HELP = new VcsHelp("label", "/vcs label <version | label> <label>",
@@ -39,42 +41,41 @@ public final class VcsCommandTag {
 	/**
 	 * @param typed     the version to tag, by number or by a tag it already has
 	 * @param buildName the build to tag, as the builds overlay names it, or null for the selected placement's build
+	 * @param replacing a tag of the build that the new one takes the place of in the same step, as the builds overlay
+	 *                  changes a tag, or null to only add one
 	 */
-	static int run(CommandSourceStack source, VersionRef typed, String tag, @Nullable String buildName) throws CommandSyntaxException {
+	static int run(CommandSourceStack source, VersionRef typed, String tag, @Nullable String buildName, @Nullable String replacing) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		Build build;
-		if (buildName != null) {
-			Optional<Build> named = BuildRegistry.find(source.getServer(), buildName);
-			if (named.isEmpty()) {
-				source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
-				return 0;
-			}
-			build = named.get();
-		} else {
-			Optional<BuildPlacement> selected = BuildRegistry.selected(player);
-			if (selected.isEmpty()) {
-				source.sendFailure(VcsMessages.noPlacementSelected());
-				return 0;
-			}
-			build = selected.get().build();
+		Optional<Build> found = build(source, player, buildName);
+		if (found.isEmpty()) {
+			return 0;
 		}
+		Build build = found.get();
 		// The command always names a version, so the fallback is never used.
 		Optional<Integer> resolved = typed.resolve(source, build, build.version());
 		if (resolved.isEmpty()) {
 			return 0;
 		}
 		int version = resolved.get();
-		if (build.taggedVersion(tag).filter(tagged -> tagged == version).isPresent()) {
+		Build base = build;
+		if (replacing != null) {
+			if (build.taggedVersion(replacing).isEmpty()) {
+				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + replacing));
+				return 0;
+			}
+			base = build.withoutTag(replacing);
+		}
+		if (base.taggedVersion(tag).filter(tagged -> tagged == version).isPresent()) {
 			source.sendFailure(Component.literal("v" + version + " of build ").append(VcsMessages.name(build.name())).append(" is already labeled " + tag));
 			return 0;
 		}
-		Optional<MutableComponent> refusal = refusal(build, tag);
+		Optional<MutableComponent> refusal = refusal(base, tag);
 		if (refusal.isPresent()) {
 			source.sendFailure(refusal.get());
 			return 0;
 		}
 
-		Build tagged = build.withTag(tag, version);
+		Build tagged = base.withTag(tag, version);
 		try {
 			BuildStorage.update(tagged);
 		} catch (IOException e) {
@@ -82,24 +83,31 @@ public final class VcsCommandTag {
 			source.sendFailure(Component.literal("Failed to save label: " + e.getMessage()));
 			return 0;
 		}
-		MCVCS.LOGGER.info("{} tagged build '{}' v{} as '{}'", player.getGameProfile().name(), build.name(), version, tag);
+		MCVCS.LOGGER.info("{} tagged build '{}' v{} as '{}'{}", player.getGameProfile().name(), build.name(), version, tag,
+			replacing == null ? "" : " in place of '" + replacing + "'");
 		// The builds overlay waits for this to ask for its list again.
 		BuildSync.broadcast(source.getServer());
 
-		source.sendSuccess(() -> Component.literal("Labeled build ").append(VcsMessages.name(build.name())).append(" " + tagged.versionLabel(version)), false);
+		if (replacing == null) {
+			source.sendSuccess(() -> Component.literal("Labeled build ").append(VcsMessages.name(build.name())).append(" " + tagged.versionLabel(version)), false);
+		} else {
+			source.sendSuccess(() -> Component.literal("Changed label " + replacing + " of build ").append(VcsMessages.name(build.name())).append(" to " + tagged.versionLabel(version)), false);
+		}
 		return 1;
 	}
 
-	/** {@code /vcs unlabel <tagname>}. */
-	static int untag(CommandSourceStack source, String tag) throws CommandSyntaxException {
+	/**
+	 * {@code /vcs unlabel <tagname>}, or {@code /vcs unlabel <tagname> <buildname>} as the builds overlay runs it for a
+	 * build that need not be selected.
+	 */
+	static int untag(CommandSourceStack source, String tag, @Nullable String buildName) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
-		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+		Optional<Build> found = build(source, player, buildName);
+		if (found.isEmpty()) {
 			return 0;
 		}
 
-		Build build = selected.get().build();
+		Build build = found.get();
 		Optional<Integer> tagged = build.taggedVersion(tag);
 		if (tagged.isEmpty()) {
 			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + tag));
@@ -120,6 +128,23 @@ public final class VcsCommandTag {
 
 		source.sendSuccess(() -> Component.literal("Removed label " + tag + " from build ").append(VcsMessages.name(build.name())).append(" " + untagged.versionLabel(version)), false);
 		return 1;
+	}
+
+	/** The build named {@code buildName}, or the selected placement's if null; empty, having said why, if there is none. */
+	private static Optional<Build> build(CommandSourceStack source, ServerPlayer player, @Nullable String buildName) {
+		if (buildName != null) {
+			Optional<Build> named = BuildRegistry.find(source.getServer(), buildName);
+			if (named.isEmpty()) {
+				source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+			}
+			return named;
+		}
+		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
+		if (selected.isEmpty()) {
+			source.sendFailure(VcsMessages.noPlacementSelected());
+			return Optional.empty();
+		}
+		return Optional.of(selected.get().build());
 	}
 
 	/**

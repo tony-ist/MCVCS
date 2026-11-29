@@ -21,9 +21,9 @@ import tony.mcvcs.network.BuildSummary;
 
 /**
  * A window over the builds overlay with a grid of one build's versions, newest first, each showing its turning
- * preview, its number and its tags, the newest marked {@code Latest}. A version bigger than
- * {@link ClientConfig.Settings#autoDownloadLimit} shows a placeholder and, while hovered, a {@code Download} button
- * for its preview. Escape or a click outside the window goes back to the overlay; the overlay's key closes both.
+ * preview, its number and its tags, the newest marked {@code Latest}. Unless {@link #downloadsEveryPreview()}, a
+ * version bigger than {@link ClientConfig.Settings#autoDownloadLimit} shows a placeholder and, while hovered, a
+ * {@code Download} button for its preview. Escape or a click outside the window goes back to the overlay; the overlay's key closes both.
  * Subclasses draw the header above the grid, put their widgets in the footer below it and say what a click on a
  * version does.
  */
@@ -99,6 +99,14 @@ abstract class VersionGridScreen extends Screen {
 		return null;
 	}
 
+	/**
+	 * Whether every version's preview is downloaded as the window opens, whatever its size, rather than only those within
+	 * {@link ClientConfig.Settings#autoDownloadLimit}: in a window about picking one version, every version should show.
+	 */
+	protected boolean downloadsEveryPreview() {
+		return false;
+	}
+
 	/** How wide the window has to be at least, beyond what its grid needs. */
 	protected int minWidth() {
 		return Math.max(MIN_WIDTH, font.width(title) + 2 * GAP);
@@ -109,7 +117,7 @@ abstract class VersionGridScreen extends Screen {
 		// The overlay is drawn behind the window, so it has to be laid out for the screen as it is now.
 		parent.resize(width, height);
 		for (BuildSummary.Version version : versions) {
-			if (BuildBrowser.downloadsByItself(version)) {
+			if (downloadsEveryPreview() || BuildBrowser.downloadsByItself(version)) {
 				BuildBrowser.download(build, version);
 			}
 		}
