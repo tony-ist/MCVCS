@@ -85,9 +85,10 @@ public final class ThumbnailMesher {
 	 *
 	 * @param label    what the GPU buffer is called
 	 * @param pipeline what it is drawn with
-	 * @param textured whether it is block geometry, drawn with the block atlas, rather than plain coloured boxes
+	 * @param textured    whether it is block geometry, drawn with the block atlas, rather than plain coloured boxes
+	 * @param translucent whether what is behind it shows through it, as through stained glass, ice or the change boxes
 	 */
-	record Layer(String label, RenderPipeline pipeline, boolean textured, ByteBuffer vertices, int indexCount) {
+	record Layer(String label, RenderPipeline pipeline, boolean textured, boolean translucent, ByteBuffer vertices, int indexCount) {
 	}
 
 	/** Opacity of the boxes marking changed blocks, see {@link #mesh(BuildBox, BlockState[], byte[], Context)}. */
@@ -139,9 +140,10 @@ public final class ThumbnailMesher {
 	}
 
 	/**
-	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, see-through: every face goes into the
-	 * translucent layer with its alpha scaled down, so the copy a {@code /vcs place} is showing cannot be mistaken for
-	 * blocks already in the world.
+	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, see-through: every face has its alpha
+	 * scaled down, so the copy a {@code /vcs place} is showing cannot be mistaken for blocks already in the world. Faces
+	 * keep their own layers, so {@link ThumbnailMesh#drawInLevel} can tell glass and the like, which must not hide what
+	 * is behind them, from the rest.
 	 *
 	 * @throws TooDetailedException if the mesh would have more than {@link #MAX_VERTICES} vertices
 	 */
@@ -159,12 +161,10 @@ public final class ThumbnailMesher {
 		BlockQuadOutput output = (x, y, z, quad, instance) -> {
 			count(vertices);
 			instance.setLightCoords(FULL_BRIGHT);
-			ChunkSectionLayer layer = quad.materialInfo().layer();
 			if (seeThrough) {
 				instance.multiplyColor(SEE_THROUGH_TINT);
-				layer = ChunkSectionLayer.TRANSLUCENT;
 			}
-			builder(buffers, builders, layer).putBlockBakedQuad(x, y, z, quad, instance);
+			builder(buffers, builders, quad.materialInfo().layer()).putBlockBakedQuad(x, y, z, quad, instance);
 		};
 		BlockQuadOutput opaqueOutput = seeThrough ? output : (x, y, z, quad, instance) -> {
 			count(vertices);
@@ -195,7 +195,7 @@ public final class ThumbnailMesher {
 				for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
 					BufferBuilder builder = builders.get(layer);
 					if (builder != null) {
-						copy(builder, "MCVCS preview " + layer.label(), pipeline(layer), true, layers);
+						copy(builder, "MCVCS preview " + layer.label(), pipeline(layer), true, layer == ChunkSectionLayer.TRANSLUCENT, layers);
 					}
 				}
 				if (marks != null) {
@@ -203,7 +203,7 @@ public final class ThumbnailMesher {
 						BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
 						if (marks(extent, marks, builder, vertices)) {
 							// Translucent, so drawn after the blocks: the blocks they cover show through them.
-							copy(builder, "MCVCS preview changes", RenderPipelines.DEBUG_FILLED_BOX, false, layers);
+							copy(builder, "MCVCS preview changes", RenderPipelines.DEBUG_FILLED_BOX, false, true, layers);
 						}
 					}
 				}
@@ -219,7 +219,7 @@ public final class ThumbnailMesher {
 	}
 
 	/** Copies what {@code builder} holds, if anything, into memory of its own as one more of {@code layers}. */
-	private static void copy(BufferBuilder builder, String label, RenderPipeline pipeline, boolean textured, List<Layer> layers) {
+	private static void copy(BufferBuilder builder, String label, RenderPipeline pipeline, boolean textured, boolean translucent, List<Layer> layers) {
 		try (MeshData mesh = builder.build()) {
 			if (mesh == null) {
 				return;
@@ -227,7 +227,7 @@ public final class ThumbnailMesher {
 			ByteBuffer source = mesh.vertexBuffer();
 			ByteBuffer copy = MemoryUtil.memAlloc(source.remaining());
 			MemoryUtil.memCopy(source, copy);
-			layers.add(new Layer(label, pipeline, textured, copy, mesh.drawState().indexCount()));
+			layers.add(new Layer(label, pipeline, textured, translucent, copy, mesh.drawState().indexCount()));
 		}
 	}
 

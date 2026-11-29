@@ -20,7 +20,8 @@ import tony.mcvcs.MCVCS;
  * {@link #DEPTH} draws the copy into the depth buffer alone, which leaves there how far the nearest face of the copy is
  * at every pixel. {@link #COLOR} then draws it again, blended, wherever a face is no further than that: the nearest
  * face passes and every face behind it fails. However big the copy, it looks like one faded solid thing, the same from
- * every side, and the order its faces are drawn in no longer matters.
+ * every side, and the order its faces are drawn in no longer matters. Faces that are see-through in the world, such as
+ * stained and tinted glass, are left out of {@link #DEPTH}, so what is behind them shows through them as it would.
  * <p>
  * Both are the game's own {@link RenderPipelines#TRANSLUCENT_BLOCK} with only the depth and colour settings changed, so
  * the shaders, vertex format and texture cut-out are exactly those of the faces they are drawn after.

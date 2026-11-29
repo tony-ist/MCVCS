@@ -55,6 +55,7 @@ public class VcsPlacePreviewGameTest extends VcsGameTest {
 	private static final String BUILD_NAME = "gametest-place-preview";
 	private static final String MOVED = "moved";
 	private static final String LAYERED_NAME = "gametest-place-preview-layers";
+	private static final String GLASS_NAME = "gametest-place-preview-glass";
 
 	@Override
 	protected void run(ClientGameTestContext context) {
@@ -301,7 +302,45 @@ public class VcsPlacePreviewGameTest extends VcsGameTest {
 
 			checkTooHigh(context, singleplayer, start);
 			checkLayeredCopy(context, singleplayer, start);
+			checkGlassCopy(context, singleplayer, start);
 		}
+	}
+
+	/**
+	 * Glass of every kind shows what is behind it in the copy, as it does in the world: a copy with a front wall of clear,
+	 * tinted and stained glass and a gold wall behind it, seen from the front, shows the gold through all three.
+	 */
+	private static void checkGlassCopy(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos start) {
+		BlockPos min = start.offset(40, 1, 0);
+		BlockPos max = min.offset(8, 2, 2);
+		fillBox(singleplayer, min, max, Blocks.AIR.defaultBlockState(), min, Blocks.AIR.defaultBlockState());
+		BlockState[] glass = {Blocks.GLASS.defaultBlockState(), Blocks.TINTED_GLASS.defaultBlockState(), Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState()};
+		for (int i = 0; i < glass.length; i++) {
+			BlockPos from = min.offset(i * 3, 0, 0);
+			fillBox(singleplayer, from, from.offset(2, 2, 0), glass[i], from, glass[i]);
+		}
+		BlockPos back = min.offset(0, 0, 2);
+		fillBox(singleplayer, back, max, Blocks.GOLD_BLOCK.defaultBlockState(), back, Blocks.GOLD_BLOCK.defaultBlockState());
+		create(context, singleplayer, GLASS_NAME, min, max);
+		read(schematic(GLASS_NAME, 1));
+
+		BlockPos feet = hover(singleplayer, context, start.offset(40, 20, 40));
+		BuildBox shown = new BuildBox(feet.offset(0, -3, 0), feet.offset(8, -1, 2));
+		fillBox(singleplayer, shown.min(), shown.max(), Blocks.AIR.defaultBlockState(), shown.min(), Blocks.AIR.defaultBlockState());
+		runCommand(context, "vcs place " + GLASS_NAME);
+		assertShowing(context, shown);
+		context.waitFor(client -> PlacePreviewBlocks.drawn());
+
+		// From the north, in front of the glass wall and level with its middle.
+		teleport(singleplayer, new BlockPos(shown.min().getX() + 4, shown.min().getY(), shown.min().getZ() - 7));
+		context.waitTicks(2);
+		lookAt(context, shown.min(), shown.max());
+		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		context.waitTicks(5);
+		screenshotLastFrame(context, "mcvcs-vcs-place-preview-glass");
+
+		runCommand(context, "vcs cancelPlace");
+		context.waitFor(client -> PreviewManager.place() == null);
 	}
 
 	/**

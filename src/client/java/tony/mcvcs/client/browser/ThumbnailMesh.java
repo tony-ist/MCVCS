@@ -34,7 +34,7 @@ import tony.mcvcs.build.BuildBox;
  * Lives until the client leaves the server, see {@link BuildBrowser}; only ever touched from the render thread.
  */
 public final class ThumbnailMesh implements AutoCloseable {
-	private record Layer(RenderPipeline pipeline, boolean textured, GpuBuffer vertices, int indexCount) {
+	private record Layer(RenderPipeline pipeline, boolean textured, boolean translucent, GpuBuffer vertices, int indexCount) {
 	}
 
 	private final List<Layer> layers;
@@ -59,7 +59,7 @@ public final class ThumbnailMesh implements AutoCloseable {
 		try {
 			for (ThumbnailMesher.Layer layer : result.layers()) {
 				GpuBuffer vertices = device.createBuffer(layer::label, GpuBuffer.USAGE_VERTEX, layer.vertices());
-				layers.add(new Layer(layer.pipeline(), layer.textured(), vertices, layer.indexCount()));
+				layers.add(new Layer(layer.pipeline(), layer.textured(), layer.translucent(), vertices, layer.indexCount()));
 			}
 		} finally {
 			result.free();
@@ -90,29 +90,30 @@ public final class ThumbnailMesh implements AutoCloseable {
 	 * Solid geometry goes first and translucent last, which is all the ordering a small preview needs.
 	 */
 	void draw(Matrix4fc modelView, GpuBufferSlice projection, GpuTextureView color, @Nullable GpuTextureView depth) {
-		drawWith(modelView, projection, color, depth, null);
+		drawWith(modelView, projection, color, depth, null, true);
 	}
 
 	/**
 	 * Draws the mesh into the world, placed by {@code modelView} from the camera, through the projection the game is
 	 * drawing the level with right now and into {@code color} and {@code depth}, so it is hidden behind terrain like
-	 * any block. The whole mesh is drawn once with each of {@code passes} in turn, in place of its layers' own
-	 * pipelines; every pass must take the vertex format of the mesh's block layers.
+	 * any block. The mesh is drawn first with {@code depthPass}, leaving out its translucent layers so glass and the like
+	 * never hide what is behind them, then whole with {@code colorPass}, in place of its layers' own pipelines; both must
+	 * take the vertex format of the mesh's block layers.
 	 */
-	public void drawInLevel(Matrix4fc modelView, GpuTextureView color, @Nullable GpuTextureView depth, RenderPipeline... passes) {
-		for (RenderPipeline pass : passes) {
-			drawWith(modelView, null, color, depth, pass);
-		}
+	public void drawInLevel(Matrix4fc modelView, GpuTextureView color, @Nullable GpuTextureView depth,
+							RenderPipeline depthPass, RenderPipeline colorPass) {
+		drawWith(modelView, null, color, depth, depthPass, false);
+		drawWith(modelView, null, color, depth, colorPass, true);
 	}
 
 	/**
-	 * Draws the mesh; a null {@code projection} keeps the one {@link RenderSystem#bindDefaultUniforms} binds, and a
-	 * null {@code pipeline} draws each layer with its own.
+	 * Draws the mesh, its translucent layers only if {@code withTranslucent}; a null {@code projection} keeps the one
+	 * {@link RenderSystem#bindDefaultUniforms} binds, and a null {@code pipeline} draws each layer with its own.
 	 */
 	// The block atlas is looked up by the same deprecated id the game's own moving blocks are drawn with.
 	@SuppressWarnings("deprecation")
 	private void drawWith(Matrix4fc modelView, @Nullable GpuBufferSlice projection, GpuTextureView color, @Nullable GpuTextureView depth,
-						  @Nullable RenderPipeline pipeline) {
+						  @Nullable RenderPipeline pipeline, boolean withTranslucent) {
 		if (closed || layers.isEmpty()) {
 			return;
 		}
@@ -127,6 +128,9 @@ public final class ThumbnailMesh implements AutoCloseable {
 		RenderSystem.AutoStorageIndexBuffer quadIndices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 
 		for (Layer layer : layers) {
+			if (layer.translucent() && !withTranslucent) {
+				continue;
+			}
 			GpuBuffer indices = quadIndices.getBuffer(layer.indexCount());
 			try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "MCVCS build preview", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
