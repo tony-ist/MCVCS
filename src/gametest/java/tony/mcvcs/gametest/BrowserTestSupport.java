@@ -46,7 +46,7 @@ final class BrowserTestSupport {
 
 	/** Overlay settings with the previews turning at {@code rotation} degrees a second and a download limit of 40 blocks. */
 	static ClientConfig.Settings settings(double rotation) {
-		return new ClientConfig.Settings(rotation, ClientConfig.DEFAULT_CELL_SIZE, 40, true, true, ClientConfig.DEFAULT_CHANGES_OPACITY, false);
+		return ClientConfig.Settings.DEFAULT.withOverlay(rotation, ClientConfig.DEFAULT_CELL_SIZE, 40);
 	}
 
 	/**

@@ -1,25 +1,33 @@
 package tony.mcvcs.client.config;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.diff.ChangeKind;
+
 /**
  * The settings of {@link ClientConfig} as a vanilla options screen, opened by Mod Menu's Config button. The settings
  * are saved to the file and put in force when the screen is closed, however it is closed.
  * <p>
  * The turning speed is set in whole degrees per second, and the auto download limit picked from a few steps, keeping
- * any other value the file holds among them. A setting left untouched keeps the exact value the file gave it.
+ * any other value the file holds among them. A setting left untouched keeps the exact value the file gave it. The
+ * colors of the highlighted changes each open a {@link ColorPickerScreen}, which comes back here.
  */
 public final class ClientConfigScreen extends OptionsSubScreen {
 	/** Auto download limits to pick from: never, a power of ten in between, and always. */
@@ -33,6 +41,10 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final OptionInstance<Integer> rotationSpeed;
 	private final OptionInstance<Integer> cellSize;
 	private final OptionInstance<Integer> autoDownloadLimit;
+	/** The colors (RGB) each kind of change is highlighted in, as picked so far. */
+	private final Map<ChangeKind, Integer> colors = new EnumMap<>(ChangeKind.class);
+	/** The buttons opening the color picker, laid out anew with the list. */
+	private final Map<ChangeKind, ColorButton> colorButtons = new EnumMap<>(ChangeKind.class);
 
 	public ClientConfigScreen(Screen parent) {
 		super(parent, Minecraft.getInstance().options, Component.translatable("options.mcvcs.title"));
@@ -64,6 +76,9 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			(caption, value) -> Options.genericValueLabel(caption, autoDownloadLabel(value)),
 			new OptionInstance.SliderableEnum<>(autoDownloadSteps(initial.autoDownloadLimit()), Codec.INT),
 			initial.autoDownloadLimit(), value -> {});
+		for (ChangeKind kind : ChangeKind.values()) {
+			colors.put(kind, initial.color(kind));
+		}
 	}
 
 	@Override
@@ -73,8 +88,44 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		}
 		list.addHeader(Component.translatable("options.mcvcs.world"));
 		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop);
+		list.addHeader(Component.translatable("options.mcvcs.colors"));
+		List<AbstractWidget> buttons = new ArrayList<>();
+		for (ChangeKind kind : ChangeKind.values()) {
+			ColorButton button = new ColorButton(Button.DEFAULT_WIDTH, Button.DEFAULT_HEIGHT, colorName(kind), () -> colors.get(kind), () -> pickColor(kind));
+			button.setTooltip(Tooltip.create(Component.translatable("options.mcvcs.color.tooltip")));
+			colorButtons.put(kind, button);
+			buttons.add(button);
+		}
+		list.addSmall(buttons);
 		list.addHeader(Component.translatable("options.mcvcs.overlay"));
 		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit);
+	}
+
+	private static Component colorName(ChangeKind kind) {
+		return Component.translatable("options.mcvcs.color." + kind.name().toLowerCase(Locale.ROOT));
+	}
+
+	/** Opens the picker for {@code kind}'s color, coming back here with the color picked, if any. */
+	private void pickColor(ChangeKind kind) {
+		if (minecraft == null) {
+			return;
+		}
+		if (list != null) {
+			list.applyUnsavedChanges();
+		}
+		minecraft.setScreen(new ColorPickerScreen(this, colorName(kind), colors.get(kind), ClientConfig.Settings.defaultColor(kind),
+			rgb -> colors.put(kind, rgb)));
+	}
+
+	/** The color picked so far for {@code kind}, as the screen shows it. */
+	public int color(ChangeKind kind) {
+		return colors.get(kind);
+	}
+
+	/** Where the button picking {@code kind}'s color is laid out now, for tests to click; null if nowhere. */
+	public @Nullable ScreenRectangle colorButton(ChangeKind kind) {
+		ColorButton button = colorButtons.get(kind);
+		return button == null ? null : button.getRectangle();
 	}
 
 	/** Saves the settings on the way out, whether by Done or Escape. */
@@ -91,7 +142,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	public ClientConfig.Settings settings() {
 		// The slider shows whole degrees; one left where it started keeps the fraction the file may have given.
 		double speed = rotationSpeed.get() == Math.round(initial.rotationSpeed()) ? initial.rotationSpeed() : rotationSpeed.get();
-		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get());
+		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get(),
+			colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
 	}
 
 	/** Where the toggle for {@link ClientConfig.Settings#showLabels} is laid out now, for tests to click; null if nowhere. */

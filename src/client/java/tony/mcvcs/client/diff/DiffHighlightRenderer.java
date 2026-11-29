@@ -12,18 +12,14 @@ import tony.mcvcs.diff.ChangeKind;
 
 /**
  * Draws the highlighted diff as the translucent, outlined shell of each region of changed blocks (see
- * {@link DiffHighlights}): green where blocks were added since the compared version, red where they were removed,
- * yellow where they were swapped for others.
+ * {@link DiffHighlights}), in the colors the settings give each kind of change: by default green where blocks were
+ * added since the compared version, red where they were removed, light blue where they were swapped for others.
  * <p>
  * Unlike the build labels, the shell is hidden by the blocks in front of it, so only changes in plain sight show:
  * drawn through walls, the changes of a big build pile up into one blur. {@link ClientConfig.Settings#changesOnTop}
  * draws it through walls all the same, for builds small enough to take it.
  */
 public final class DiffHighlightRenderer {
-	/** Color (ARGB) per {@link ChangeKind}; the fill is the same color at {@link #FILL_ALPHA}. */
-	public static final int ADDED_COLOR = 0xFF4CE05A;
-	public static final int REMOVED_COLOR = 0xFFF04A4A;
-	public static final int CHANGED_COLOR = 0xFFF5D142;
 	/** Opacity of the faces relative to the outline, which is as opaque as {@link ClientConfig.Settings#changesOpacity} says. */
 	public static final float FILL_ALPHA = 0.3f;
 	private static final float LINE_WIDTH = 2.0f;
@@ -35,14 +31,14 @@ public final class DiffHighlightRenderer {
 		LevelRenderEvents.END_EXTRACTION.register(DiffHighlightRenderer::emit);
 	}
 
+	/** The color (opaque ARGB) the settings highlight {@code kind}'s changes in. */
+	public static int color(ChangeKind kind) {
+		return ARGB.opaque(ClientConfig.settings().color(kind));
+	}
+
 	/** The outline color of {@code kind}, at the opacity the settings ask for. */
 	public static int stroke(ChangeKind kind) {
-		int color = switch (kind) {
-			case ADDED -> ADDED_COLOR;
-			case REMOVED -> REMOVED_COLOR;
-			case CHANGED -> CHANGED_COLOR;
-		};
-		return ARGB.multiplyAlpha(color, ClientConfig.settings().changesOpacity() / 100.0f);
+		return ARGB.multiplyAlpha(color(kind), ClientConfig.settings().changesOpacity() / 100.0f);
 	}
 
 	private static void emit(LevelExtractionContext context) {

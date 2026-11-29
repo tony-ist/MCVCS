@@ -254,11 +254,7 @@ public final class ThumbnailMesher {
 			if (mark <= 0 || mark > kinds.length) {
 				continue;
 			}
-			int color = ARGB.multiplyAlpha(switch (kinds[mark - 1]) {
-				case ADDED -> DiffHighlightRenderer.ADDED_COLOR;
-				case REMOVED -> DiffHighlightRenderer.REMOVED_COLOR;
-				case CHANGED -> DiffHighlightRenderer.CHANGED_COLOR;
-			}, MARK_ALPHA);
+			int color = ARGB.multiplyAlpha(DiffHighlightRenderer.color(kinds[mark - 1]), MARK_ALPHA);
 			BlockPos at = extent.pos(index);
 			int x = at.getX() - extent.min().getX();
 			int y = at.getY() - extent.min().getY();

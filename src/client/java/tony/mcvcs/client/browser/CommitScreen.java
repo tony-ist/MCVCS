@@ -25,14 +25,15 @@ import org.jspecify.annotations.Nullable;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
+import tony.mcvcs.diff.ChangeKind;
 import tony.mcvcs.network.BuildSummary;
 import tony.mcvcs.network.CommitPreviewPayload;
 
 /**
  * The builds overlay's {@code Commit} window, for the selected placement: its header names the placement and the
  * version committing it would make, and says how many blocks were added, removed and changed since the version it
- * holds; below that, the blocks in its box turn as the new version would look, the added ones tinted green, the changed
- * ones yellow, and red boxes where blocks were removed, the way {@code /vcs changes} colours them. Dragging the preview
+ * holds; below that, the blocks in its box turn as the new version would look, the added and changed ones tinted, and boxes
+ * where blocks were removed, in the colors {@code /vcs changes} uses, as the settings give them. Dragging the preview
  * turns it by hand. {@code Commit} closes the window and the overlay and runs {@code /vcs save}, with the tag typed
  * if any, as if typed, or {@code /vcs fit} if {@code Fit bounding box} is ticked; it is greyed out while nothing changed
  * and the box is not to be fitted. {@code Show modified blocks} closes both and runs
@@ -251,13 +252,14 @@ public final class CommitScreen extends Screen {
 		if (summary.total() == 0) {
 			return text.append(Component.literal("no changes to save").withStyle(ChatFormatting.GOLD));
 		}
-		return text.append(count(summary.added(), "added", ChatFormatting.GREEN)).append(", ")
-			.append(count(summary.removed(), "removed", ChatFormatting.RED)).append(", ")
-			.append(count(summary.changed(), "changed", ChatFormatting.YELLOW));
+		return text.append(count(summary.added(), "added", ChangeKind.ADDED)).append(", ")
+			.append(count(summary.removed(), "removed", ChangeKind.REMOVED)).append(", ")
+			.append(count(summary.changed(), "changed", ChangeKind.CHANGED));
 	}
 
-	private static Component count(int count, String what, ChatFormatting color) {
-		return Component.literal(String.format("%,d", count) + " " + what).withStyle(color);
+	/** "N what", in the color the settings give {@code kind}. */
+	private static Component count(int count, String what, ChangeKind kind) {
+		return Component.literal(String.format("%,d", count) + " " + what).withColor(DiffHighlightRenderer.color(kind));
 	}
 
 	/** The preview of the new version, or what is keeping it, on {@code square}. */
@@ -294,7 +296,7 @@ public final class CommitScreen extends Screen {
 	/** What the colours mean, centred on one line. */
 	private void legend(GuiGraphicsExtractor graphics, int top) {
 		String[] labels = {"Added", "Removed", "Changed"};
-		int[] colors = {DiffHighlightRenderer.ADDED_COLOR, DiffHighlightRenderer.REMOVED_COLOR, DiffHighlightRenderer.CHANGED_COLOR};
+		int[] colors = {DiffHighlightRenderer.color(ChangeKind.ADDED), DiffHighlightRenderer.color(ChangeKind.REMOVED), DiffHighlightRenderer.color(ChangeKind.CHANGED)};
 		int swatch = font.lineHeight - 1;
 		int gap = 12;
 		int total = -gap;

@@ -66,7 +66,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
   Replaces the selected build with that version. Refuses if you have unsaved changes.
   - `-f`: deletes unsaved changes and any blocks in the way.
 - `/vcs changes [version|label]`\
-  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, yellow is changed.
+  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, light blue is changed. You can pick other colors in the settings.
 - `/vcs changes off`\
   Hides the highlights.
 - `/vcs preview <version|label>`\
@@ -134,7 +134,10 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
   "showLabels": true,
   "showSelectionBox": true,
   "changesOpacity": 75,
-  "changesOnTop": false
+  "changesOnTop": false,
+  "addedColor": "#4CE05A",
+  "removedColor": "#F04A4A",
+  "changedColor": "#7FAEFF"
 }
 ```
 
@@ -147,6 +150,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
 | `showSelectionBox` | Whether the selected build is outlined. `true` by default. The green outline of a previewed version shows either way. |
 | `changesOpacity` | How solid the highlighted changes look, in percent. 10 to 100, 75 by default. |
 | `changesOnTop` | Whether highlighted changes show through the blocks in front of them. `false` by default. |
+| `addedColor`, `removedColor`, `changedColor` | Colors of added, removed and changed blocks when you show changes, as `#RRGGBB`. Green, red and light blue by default. In game, click a color to pick another. |
 
 The file is read again every time you join a world or server, so an edit takes hold without restarting the game. A file that cannot be read is logged and ignored, leaving the settings as they were. A file missing some of these settings, or holding ones older versions of the mod wrote, is written out again with exactly these settings, keeping the values it gave.
 
@@ -224,6 +228,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Ability to rotate during placement preview
 - Confirm you want to resize when there are uncommited changes
 - Removing/editing labels through overlay
+- Copy/move MCVCS config to the mod settings, not only usable from mod menu
 
 ### Nice to have
 

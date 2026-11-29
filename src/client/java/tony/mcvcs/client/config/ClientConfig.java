@@ -14,12 +14,15 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.diff.ChangeKind;
 
 /**
  * The client's own settings, in {@code config/mcvcs.json} next to every other mod's config, holding what belongs to
@@ -34,7 +37,10 @@ import tony.mcvcs.MCVCS;
  *   "showLabels": true,
  *   "showSelectionBox": true,
  *   "changesOpacity": 75,
- *   "changesOnTop": false
+ *   "changesOnTop": false,
+ *   "addedColor": "#4CE05A",
+ *   "removedColor": "#F04A4A",
+ *   "changedColor": "#7FAEFF"
  * }
  * </pre>
  * The settings can be changed in game on {@link ClientConfigScreen}, which Mod Menu opens with its Config button.
@@ -60,8 +66,38 @@ public final class ClientConfig {
 	public static final int DEFAULT_CHANGES_OPACITY = 75;
 	/** Faintest the highlighted changes may be; any fainter and they are lost. */
 	public static final int MIN_CHANGES_OPACITY = 10;
+	/** Colors (RGB) of the highlighted changes, unless the config says otherwise: green added, red removed, light blue changed. */
+	public static final int DEFAULT_ADDED_COLOR = 0x4CE05A;
+	public static final int DEFAULT_REMOVED_COLOR = 0xF04A4A;
+	public static final int DEFAULT_CHANGED_COLOR = 0x7FAEFF;
 	/** Where the settings live, {@code config/mcvcs.json} in the game directory. */
 	public static final String FILE = "mcvcs.json";
+
+	/** An RGB color written as {@code #RRGGBB}, the way color pickers and the web spell it. */
+	public static final Codec<Integer> COLOR_CODEC = Codec.STRING.comapFlatMap(
+		text -> {
+			Integer rgb = parseColor(text);
+			return rgb == null ? DataResult.error(() -> "Not a #RRGGBB color: " + text) : DataResult.success(rgb);
+		},
+		ClientConfig::formatColor
+	);
+
+	/** {@code text} as an RGB color, with or without its leading {@code #}; null if it is not six hex digits. */
+	public static @Nullable Integer parseColor(String text) {
+		String hex = text.trim();
+		if (hex.startsWith("#")) {
+			hex = hex.substring(1);
+		}
+		if (!hex.matches("[0-9a-fA-F]{6}")) {
+			return null;
+		}
+		return Integer.parseInt(hex, 16);
+	}
+
+	/** {@code rgb} as {@code #RRGGBB}. */
+	public static String formatColor(int rgb) {
+		return String.format("#%06X", rgb & 0xFFFFFF);
+	}
 
 	/**
 	 * The settings as the file holds them. A value outside its range is refused by the codec, which leaves the whole
@@ -79,9 +115,16 @@ public final class ClientConfig {
 	 * @param changesOpacity    how opaque the highlighted changes are, in percent, see
 	 *                          {@link tony.mcvcs.client.diff.DiffHighlightRenderer}
 	 * @param changesOnTop      whether the highlighted changes show through the blocks in front of them
+	 * @param addedColor        color (RGB) of blocks added since the compared version
+	 * @param removedColor      color (RGB) of blocks removed since the compared version
+	 * @param changedColor      color (RGB) of blocks swapped for others since the compared version
 	 */
-	public record Settings(double rotationSpeed, int cellSize, int autoDownloadLimit, boolean showLabels, boolean showSelectionBox, int changesOpacity, boolean changesOnTop) {
-		public static final Settings DEFAULT = new Settings(DEFAULT_ROTATION_SPEED, DEFAULT_CELL_SIZE, DEFAULT_AUTO_DOWNLOAD_LIMIT, true, true, DEFAULT_CHANGES_OPACITY, false);
+	public record Settings(
+		double rotationSpeed, int cellSize, int autoDownloadLimit, boolean showLabels, boolean showSelectionBox, int changesOpacity, boolean changesOnTop,
+		int addedColor, int removedColor, int changedColor
+	) {
+		public static final Settings DEFAULT = new Settings(DEFAULT_ROTATION_SPEED, DEFAULT_CELL_SIZE, DEFAULT_AUTO_DOWNLOAD_LIMIT, true, true, DEFAULT_CHANGES_OPACITY, false,
+			DEFAULT_ADDED_COLOR, DEFAULT_REMOVED_COLOR, DEFAULT_CHANGED_COLOR);
 		/** Reading only: a missing setting falls back to its default, so a file need only name what it changes. */
 		public static final Codec<Settings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.doubleRange(0.0, MAX_ROTATION_SPEED).optionalFieldOf("rotationSpeed", DEFAULT_ROTATION_SPEED).forGetter(Settings::rotationSpeed),
@@ -90,12 +133,41 @@ public final class ClientConfig {
 			Codec.BOOL.optionalFieldOf("showLabels", true).forGetter(Settings::showLabels),
 			Codec.BOOL.optionalFieldOf("showSelectionBox", true).forGetter(Settings::showSelectionBox),
 			Codec.intRange(MIN_CHANGES_OPACITY, 100).optionalFieldOf("changesOpacity", DEFAULT_CHANGES_OPACITY).forGetter(Settings::changesOpacity),
-			Codec.BOOL.optionalFieldOf("changesOnTop", false).forGetter(Settings::changesOnTop)
+			Codec.BOOL.optionalFieldOf("changesOnTop", false).forGetter(Settings::changesOnTop),
+			COLOR_CODEC.optionalFieldOf("addedColor", DEFAULT_ADDED_COLOR).forGetter(Settings::addedColor),
+			COLOR_CODEC.optionalFieldOf("removedColor", DEFAULT_REMOVED_COLOR).forGetter(Settings::removedColor),
+			COLOR_CODEC.optionalFieldOf("changedColor", DEFAULT_CHANGED_COLOR).forGetter(Settings::changedColor)
 		).apply(instance, Settings::new));
 
 		/** These settings, with the display of labels and of the selection box switched as given. */
 		public Settings withDisplay(boolean labels, boolean selectionBox) {
-			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox, changesOpacity, changesOnTop);
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox, changesOpacity, changesOnTop, addedColor, removedColor, changedColor);
+		}
+
+		/** These settings, with the previews turning at {@code speed}, {@code cellSize} big and loading up to {@code autoDownloadLimit} blocks by themselves. */
+		public Settings withOverlay(double speed, int size, int limit) {
+			return new Settings(speed, size, limit, showLabels, showSelectionBox, changesOpacity, changesOnTop, addedColor, removedColor, changedColor);
+		}
+
+		/** These settings, with {@code kind}'s changes highlighted in {@code rgb}. */
+		public Settings withColor(ChangeKind kind, int rgb) {
+			int color = rgb & 0xFFFFFF;
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, showLabels, showSelectionBox, changesOpacity, changesOnTop,
+				kind == ChangeKind.ADDED ? color : addedColor, kind == ChangeKind.REMOVED ? color : removedColor, kind == ChangeKind.CHANGED ? color : changedColor);
+		}
+
+		/** The color (RGB) {@code kind}'s changes are highlighted in. */
+		public int color(ChangeKind kind) {
+			return switch (kind) {
+				case ADDED -> addedColor;
+				case REMOVED -> removedColor;
+				case CHANGED -> changedColor;
+			};
+		}
+
+		/** The color (RGB) {@code kind}'s changes are highlighted in unless the config says otherwise. */
+		public static int defaultColor(ChangeKind kind) {
+			return DEFAULT.color(kind);
 		}
 
 		/**
@@ -112,6 +184,9 @@ public final class ClientConfig {
 			json.addProperty("showSelectionBox", showSelectionBox);
 			json.addProperty("changesOpacity", changesOpacity);
 			json.addProperty("changesOnTop", changesOnTop);
+			json.addProperty("addedColor", formatColor(addedColor));
+			json.addProperty("removedColor", formatColor(removedColor));
+			json.addProperty("changedColor", formatColor(changedColor));
 			return json;
 		}
 	}
