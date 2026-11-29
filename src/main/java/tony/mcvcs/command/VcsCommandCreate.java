@@ -211,7 +211,7 @@ public final class VcsCommandCreate {
 		Build build = placement.applied();
 
 		try {
-			BuildSaver.save(player, build, 1, box, level);
+			BuildSaver.save(player, placement.in(build), level);
 			BuildRegistry.select(player, build, placementName);
 
 			source.sendSuccess(() -> Component.literal("Created build ").append(VcsMessages.name(buildName))

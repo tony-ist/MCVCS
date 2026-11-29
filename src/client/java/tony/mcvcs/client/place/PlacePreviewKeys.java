@@ -13,16 +13,20 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+import tony.mcvcs.build.Orientation;
 import tony.mcvcs.client.place.PlacePreviewStatus.Status;
 import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.client.selection.SelectHotkey;
 import tony.mcvcs.network.PlacePreviewMovePayload;
+import tony.mcvcs.network.PlacePreviewTurnPayload;
 import tony.mcvcs.build.BuildBox;
 import org.jspecify.annotations.Nullable;
 
@@ -46,6 +50,10 @@ import org.jspecify.annotations.Nullable;
  * whichever of X, Y and Z the player looks along most: a notch up moves the copy the way they look. The axis is drawn
  * while the key is held, see {@link PlacePreviewRenderer}. The wheel is taken over only while that key is held and a
  * copy is being shown, so it goes on changing the held item every other time, see {@code MouseHandlerMixin}.
+ * <p>
+ * While sprint is held the wheel turns the copy instead, a quarter turn a notch about its middle, and a left click
+ * on one of its sides mirrors it across that side, see {@link #clicked}. Both are the game's own sprint and attack
+ * keys, so they follow however those are bound.
  * <p>
  * While no copy is shown, the wheel and {@code 5} drag and commit the box of a {@code /vcs resize} instead, see
  * {@link ClientResize}.
@@ -95,6 +103,13 @@ public final class PlacePreviewKeys {
 
 	/** The axis picked when {@link #SCROLL} was pressed, kept until it is let go. */
 	private static @Nullable ScrollAxis scrollAxis;
+	/** Whether the left button went down on a mirroring click and has not been let go since, see {@link #clicked}. */
+	private static boolean mirrorClick;
+
+	/** What a mirroring click says when it lands on the top or the bottom of the copy. */
+	public static final String MIRROR_SIDE = "Look at a side of the copy to mirror it";
+	/** What turning or mirroring says on a server whose MCVCS cannot follow it. */
+	public static final String CANNOT_TURN = "This server's MCVCS is too old to turn copies";
 
 	/** What {@code 5} says instead of placing when the copy stands where it cannot be placed; the reason follows. */
 	public static final String REFUSED = "Can't place: ";
@@ -167,7 +182,15 @@ public final class PlacePreviewKeys {
 	 * shown with no screen open.
 	 */
 	public static boolean scrolled(Minecraft client, double amount) {
-		if (amount == 0.0 || client.screen != null || !SCROLL.isDown()) {
+		if (amount == 0.0 || client.screen != null) {
+			return false;
+		}
+		// Sprint held, the wheel turns the copy instead, a quarter turn a notch: clockwise as seen from above for up.
+		if (turnHeld(client)) {
+			turn(client, Orientation.of(amount > 0.0 ? Rotation.CLOCKWISE_90 : Rotation.COUNTERCLOCKWISE_90));
+			return true;
+		}
+		if (!SCROLL.isDown()) {
 			return false;
 		}
 		// With no copy shown the wheel drags the box a /vcs resize is showing, if any.
@@ -181,6 +204,77 @@ public final class PlacePreviewKeys {
 			move(client, amount > 0.0 ? axis.away() : axis.away().getOpposite());
 		}
 		return true;
+	}
+
+	/**
+	 * A left click, before the game acts on it: with sprint held and a side of the copy in sight, mirrors the copy
+	 * across that side, so what was nearest it ends up farthest. Looking at its top or bottom it says to look at a side
+	 * instead, a copy only being mirrored sideways. Either way the click is taken, and so is holding the button down
+	 * afterwards, see {@link #holdingMirrorClick}, so no block behind the copy is hit.
+	 * <p>
+	 * Answers whether the click was taken; it is left alone while sprint is not held or the copy is not in sight.
+	 */
+	public static boolean clicked(Minecraft client) {
+		if (client.screen != null || !turnHeld(client)) {
+			return false;
+		}
+		LocalPlayer player = client.player;
+		Direction face = faceLookedAt(aabb(PreviewManager.place().box()), player.getEyePosition(), player.getViewVector(1.0f), FACES);
+		if (face == null) {
+			return false;
+		}
+		mirrorClick = true;
+		if (face.getAxis() == Direction.Axis.Y) {
+			player.sendOverlayMessage(Component.literal(MIRROR_SIDE).withStyle(ChatFormatting.RED));
+			return true;
+		}
+		turn(client, Orientation.of(face.getAxis() == Direction.Axis.X ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT));
+		return true;
+	}
+
+	/**
+	 * Whether the left button is still held from a click {@link #clicked} took, so holding it must not go on to break
+	 * the block behind the copy. {@code down} is whether the button is held this tick; letting go ends it.
+	 */
+	public static boolean holdingMirrorClick(boolean down) {
+		if (!down) {
+			mirrorClick = false;
+		}
+		return mirrorClick;
+	}
+
+	/** Whether sprint is held over a copy shown in the player's dimension, so the wheel turns it and a click mirrors it. */
+	private static boolean turnHeld(Minecraft client) {
+		PlacePreview preview = PreviewManager.place();
+		LocalPlayer player = client.player;
+		return client.options.keySprint.isDown() && preview != null && player != null
+			&& preview.blocks().dimension().equals(player.level().dimension());
+	}
+
+	/**
+	 * Turns or mirrors the copy by {@code step}, on top of however it faces already, about its middle, and tells the
+	 * server which way it faces now and where it stands. A server too old to hear of it is not asked, and the player
+	 * is told instead.
+	 */
+	private static void turn(Minecraft client, Orientation step) {
+		PlacePreview preview = PreviewManager.place();
+		LocalPlayer player = client.player;
+		if (preview == null || player == null) {
+			return;
+		}
+		if (!ClientPlayNetworking.canSend(PlacePreviewTurnPayload.TYPE)) {
+			player.sendOverlayMessage(Component.literal(CANNOT_TURN).withStyle(ChatFormatting.RED));
+			return;
+		}
+
+		Orientation orientation = preview.orientation().then(step);
+		BuildBox box = PreviewManager.turnPlace(orientation);
+		if (box == null) {
+			return;
+		}
+		ClientPlayNetworking.send(new PlacePreviewTurnPayload(box.min(), orientation));
+		PlacePreviewStatus.refresh(client);
+		announce(client);
 	}
 
 	/** The axis the wheel moves the copy along, or null while {@link #SCROLL} is not held over a copy shown here. */

@@ -26,6 +26,7 @@ import tony.mcvcs.network.PreviewBeginPayload;
 import tony.mcvcs.network.PreviewBlocksPayload;
 import tony.mcvcs.network.PreviewClearPayload;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.build.Orientation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -85,6 +86,21 @@ public final class PreviewManager {
 		if (showing != null) {
 			place = showing.movedTo(min);
 		}
+	}
+
+	/**
+	 * Shows the copy a {@code /vcs place} is showing facing {@code orientation} instead, turned about its middle, and
+	 * answers where it stands now, or null when no copy is being shown. Its blocks are meshed again, see
+	 * {@link tony.mcvcs.client.place.PlacePreviewBlocks}.
+	 */
+	public static @Nullable BuildBox turnPlace(Orientation orientation) {
+		PlacePreview showing = place;
+		if (showing == null) {
+			return null;
+		}
+		PlacePreview turned = showing.turnedTo(orientation);
+		place = turned;
+		return turned.box();
 	}
 
 	/**

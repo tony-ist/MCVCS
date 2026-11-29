@@ -16,6 +16,7 @@ import org.jspecify.annotations.Nullable;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.build.Orientation;
 import tony.mcvcs.build.Schematic;
 
 /**
@@ -36,15 +37,15 @@ final class BuildPlacer {
 	}
 
 	/**
-	 * Empties every box in {@code clear} and puts {@code schematic} into {@code covered}, which must be the world
-	 * box the version belongs in at its placement and the size of the schematic's own box. A schematic carries the
-	 * coordinates of the placement it was committed from, which mean nothing at another one, so only its shape is
-	 * used and {@code covered} says where it goes.
+	 * Empties every box in {@code clear} and puts {@code schematic}, turned {@code orientation}, into {@code covered},
+	 * which must be the world box the version belongs in at its placement and the size of the schematic's own box once
+	 * turned. A schematic carries the coordinates of the placement it was committed from, which mean nothing at another
+	 * one, so only its shape is used and {@code covered} says where it goes.
 	 *
-	 * @throws IllegalArgumentException if {@code covered} is not the size of the schematic
+	 * @throws IllegalArgumentException if {@code covered} is not the size of the turned schematic
 	 */
-	static void place(ServerLevel level, List<BuildBox> clear, Schematic schematic, BuildBox covered) {
-		BoxSnapshot blocks = BoxSnapshot.ofSchematic(covered, schematic, covered);
+	static void place(ServerLevel level, List<BuildBox> clear, Schematic schematic, BuildBox covered, Orientation orientation) {
+		BoxSnapshot blocks = BoxSnapshot.ofSchematic(covered, schematic, covered, orientation);
 		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(MCVCS.LOGGER)) {
 			// The version goes over whatever part of the boxes it covers, so each block is set only once.
 			for (BuildBox box : clear) {

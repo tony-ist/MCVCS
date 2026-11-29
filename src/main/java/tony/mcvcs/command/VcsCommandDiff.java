@@ -79,7 +79,7 @@ public final class VcsCommandDiff {
 		BuildDiff diff;
 		try {
 			// The version is the old side and the world the new one, so "added" reads as "built since that version".
-			diff = BuildDiff.between(BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered), BoxSnapshot.ofLevel(box, level));
+			diff = BuildDiff.between(BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered, placement.orientation()), BoxSnapshot.ofLevel(box, level));
 		} catch (NoSuchFileException e) {
 			source.sendFailure(VcsMessages.missingVersion(build.name(), against));
 			return 0;

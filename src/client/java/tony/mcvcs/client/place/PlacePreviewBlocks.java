@@ -51,7 +51,8 @@ public final class PlacePreviewBlocks {
 
 	/**
 	 * The blocks the mesh is, or is being, made from. The same array however far the copy has moved, see
-	 * {@link PlacePreview#movedTo}, so only a new {@code /vcs place} asks for a new mesh.
+	 * {@link PlacePreview#movedTo}, so only a new {@code /vcs place}, or turning or mirroring the copy, asks for a new
+	 * mesh.
 	 */
 	private static BlockState @Nullable [] meshedBlocks;
 	private static @Nullable ThumbnailMesh mesh;

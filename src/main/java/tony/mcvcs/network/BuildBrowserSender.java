@@ -100,7 +100,7 @@ public final class BuildBrowserSender {
 				boolean known = true;
 				try {
 					BuildDiff diff = BuildDiff.between(
-						BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(name, placement.head()), box), now);
+						BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(name, placement.head()), box, placement.orientation()), now);
 					for (BlockChange change : diff.changes()) {
 						ChangeKind kind = change.kind();
 						counts[kind.ordinal()]++;
@@ -164,7 +164,7 @@ public final class BuildBrowserSender {
 			try {
 				BuildBox box = placement.box();
 				modified = BuildDiff.between(
-					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box),
+					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()),
 					BoxSnapshot.ofLevel(box, level)).size();
 			} catch (IOException | RuntimeException e) {
 				MCVCS.LOGGER.error("Failed to count the modified blocks of '{}' for {}", placement.label(), player.getGameProfile().name(), e);

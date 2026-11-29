@@ -49,13 +49,32 @@ public record BuildPlacement(Build build, String name, Placement placement) {
 		return placement.head();
 	}
 
-	/** The box the placement covers in the world: the extent of the version it holds, laid at its origin. */
+	/** How build space is turned and mirrored at this placement, see {@link Placement#orientation}. */
+	public Orientation orientation() {
+		return placement.orientation();
+	}
+
+	/** The box the placement covers in the world: the extent of the version it holds, turned and laid at its origin. */
 	public BuildBox box() {
 		return boxOf(head());
 	}
 
 	/** The box {@code version} would cover at this placement, which is the current {@link #box} only for the head. */
 	public BuildBox boxOf(int version) {
+		return orientation().apply(build.extent(version)).at(origin());
+	}
+
+	/** The world box {@code box} written in build space, as a version's extent is kept; the inverse of {@link #boxOf}. */
+	public BuildBox toBuildSpace(BuildBox box) {
+		return orientation().inverse().apply(box.relativeTo(origin()));
+	}
+
+	/**
+	 * Where {@code version} stood had this placement not been turned: its extent laid unturned at the origin. Not a box
+	 * of the world for a turned placement, only where its saved blocks are said to be, see
+	 * {@link tony.mcvcs.build.Schematic}.
+	 */
+	public BuildBox unturnedBoxOf(int version) {
 		return build.extent(version).at(origin());
 	}
 

@@ -27,11 +27,13 @@ import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.build.BuildStorage;
+import tony.mcvcs.build.Orientation;
 import tony.mcvcs.build.Placement;
 import tony.mcvcs.build.Schematic;
 import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.PlacePreviewMovePayload;
+import tony.mcvcs.network.PlacePreviewTurnPayload;
 import tony.mcvcs.network.PreviewSender;
 
 /**
@@ -42,9 +44,10 @@ import tony.mcvcs.network.PreviewSender;
  * The copy starts with its top north-west corner one block below the player's feet, so the build hangs below them,
  * extending east and south. From there the player slides it about
  * with the numpad keys and the mouse wheel, which the client's {@code PlacePreviewKeys} handles, and the client tells the server where it
- * stands with a {@link PlacePreviewMovePayload}. Nothing in the world is touched until the placement is confirmed,
- * and where it is confirmed fixes the placement's {@link Placement#origin} for good; checking out another version
- * there afterwards grows or shrinks its box around the build rather than moving it.
+ * stands with a {@link PlacePreviewMovePayload}. The player can also turn and mirror it, which the client reports
+ * with a {@link PlacePreviewTurnPayload}. Nothing in the world is touched until the placement is confirmed, and where
+ * and which way it is confirmed fixes the placement's {@link Placement#origin} and {@link Placement#orientation} for
+ * good; checking out another version there afterwards grows or shrinks its box around the build rather than moving it.
  * <p>
  * A client without the mod cannot draw the preview, so for those players {@code /vcs place} still places the copy
  * at once, where they stand, the way it always did.
@@ -59,12 +62,20 @@ public final class VcsCommandPlace {
 	private static final Map<UUID, Pending> PENDING = new HashMap<>();
 
 	/**
-	 * A copy being aligned: everything {@code /vcs confirmPlace} needs to put it down. Only {@link #box} ever
-	 * changes, as the player moves the preview, and it always keeps the version's own size.
+	 * A copy being aligned: everything {@code /vcs confirmPlace} needs to put it down. Only {@link #box} and
+	 * {@link #orientation} ever change, as the player moves, turns and mirrors the preview, and the box always keeps
+	 * the size of the version's {@link #extent} turned that way.
+	 *
+	 * @param extent the version's extent in build space, which the box is that turned
 	 */
-	private record Pending(String build, int version, String placement, boolean force, ResourceKey<Level> dimension, BuildBox box) {
+	private record Pending(String build, int version, String placement, boolean force, ResourceKey<Level> dimension, BuildBox extent,
+		Orientation orientation, BuildBox box) {
 		Pending movedTo(BlockPos min) {
-			return new Pending(build, version, placement, force, dimension, new BuildBox(min, min.offset(box.sizeX() - 1, box.sizeY() - 1, box.sizeZ() - 1)));
+			return turnedTo(min, orientation);
+		}
+
+		Pending turnedTo(BlockPos min, Orientation orientation) {
+			return new Pending(build, version, placement, force, dimension, extent, orientation, sized(orientation.apply(extent), min));
 		}
 
 		String label() {
@@ -74,7 +85,7 @@ public final class VcsCommandPlace {
 
 	static final VcsHelp HELP = new VcsHelp("place", "/vcs place <buildname> [version | label | latest] [copyname] [" + VcsCommand.FORCE + "]",
 		"put another copy of a build in the world",
-		"Shows a copy of the build where you stand. Hold Left Alt and scroll to move it, or use Numpad 8, 2, 4, 6, 7 and 9. Press Numpad 5 or run `/vcs confirmPlace` to place it, or `/vcs cancelPlace` to drop it. Each copy can be changed, saved and loaded on its own.",
+		"Shows a copy of the build where you stand. Hold Left Alt and scroll to move it, or use Numpad 8, 2, 4, 6, 7 and 9. Hold Left Control (sprint) and scroll to turn it, or hold it and left-click a side of the copy to mirror it. Press Numpad 5 or run `/vcs confirmPlace` to place it, or `/vcs cancelPlace` to drop it. Each copy can be changed, saved and loaded on its own.",
 		new VcsHelp.Key(VcsCommand.FORCE, "overwrite the blocks where the copy goes"));
 	static final VcsHelp CONFIRM_HELP = new VcsHelp("confirmPlace", "/vcs confirmPlace [" + VcsCommand.FORCE + "]",
 		"place the copy from `/vcs place`",
@@ -92,6 +103,7 @@ public final class VcsCommandPlace {
 		// A copy left behind by a player who logged out must not be placed when they are back.
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.player.getUUID()));
 		ServerPlayNetworking.registerGlobalReceiver(PlacePreviewMovePayload.TYPE, (payload, context) -> move(context.player(), payload.min()));
+		ServerPlayNetworking.registerGlobalReceiver(PlacePreviewTurnPayload.TYPE, (payload, context) -> turn(context.player(), payload.min(), payload.orientation()));
 	}
 
 	/**
@@ -131,11 +143,11 @@ public final class VcsCommandPlace {
 
 		// Without the mod on the client there is nothing to align the copy with, so it goes down where they stand.
 		if (!PreviewSender.canSendPlace(player)) {
-			return place(source, player, level, build, name, placed, box, force, schematic);
+			return place(source, player, level, build, name, placed, box, Orientation.NONE, force, schematic);
 		}
 
 		// A second /vcs place replaces whatever the first one was still showing, preview and all.
-		PENDING.put(player.getUUID(), new Pending(buildName, placed, name, force, level.dimension(), box));
+		PENDING.put(player.getUUID(), new Pending(buildName, placed, name, force, level.dimension(), build.extent(placed), Orientation.NONE, box));
 		PreviewSender.sendPlace(player, buildName + Build.LABEL_SEPARATOR + name, placed, level.dimension(), box, schematic, force);
 		MCVCS.LOGGER.info("{} is placing build '{}' v{} as placement '{}', previewed at {} in {}",
 			player.getGameProfile().name(), buildName, placed, name, box.min().toShortString(), level.dimension().identifier());
@@ -186,7 +198,7 @@ public final class VcsCommandPlace {
 		if (schematic == null) {
 			return 0;
 		}
-		int result = place(source, player, level, build, pending.placement(), pending.version(), pending.box(), force || pending.force(), schematic);
+		int result = place(source, player, level, build, pending.placement(), pending.version(), pending.box(), pending.orientation(), force || pending.force(), schematic);
 		// A refused placement keeps the copy up, so it can be moved somewhere clear and confirmed again.
 		if (result == 1) {
 			drop(player);
@@ -221,6 +233,18 @@ public final class VcsCommandPlace {
 		PENDING.put(player.getUUID(), pending.movedTo(min));
 	}
 
+	/**
+	 * The player's client turned or mirrored the copy, which now faces {@code orientation} and starts at {@code min}.
+	 * The box is the version's own extent turned that way, whatever the client thinks it is.
+	 */
+	private static void turn(ServerPlayer player, BlockPos min, Orientation orientation) {
+		Pending pending = PENDING.get(player.getUUID());
+		if (pending == null) {
+			return;
+		}
+		PENDING.put(player.getUUID(), pending.turnedTo(min, orientation));
+	}
+
 	/** Forgets the player's copy and stops their client drawing it. */
 	private static void drop(ServerPlayer player) {
 		PENDING.remove(player.getUUID());
@@ -244,13 +268,16 @@ public final class VcsCommandPlace {
 	}
 
 	/**
-	 * Puts {@code schematic}, version {@code placed} of {@code build}, into {@code box} as a new placement called
-	 * {@code name}, and selects it. The last thing both the preview-less path and {@code /vcs confirmPlace} do.
+	 * Puts {@code schematic}, version {@code placed} of {@code build}, turned {@code orientation}, into {@code box} as a
+	 * new placement called {@code name} facing that way, and selects it. The last thing both the preview-less path and
+	 * {@code /vcs confirmPlace} do.
 	 */
-	private static int place(CommandSourceStack source, ServerPlayer player, ServerLevel level, Build build, String name, int placed, BuildBox box, boolean force, Schematic schematic) {
+	private static int place(CommandSourceStack source, ServerPlayer player, ServerLevel level, Build build, String name, int placed, BuildBox box,
+		Orientation orientation, boolean force, Schematic schematic) {
 		String buildName = build.name();
-		BuildBox extent = build.extent(placed);
-		BuildPlacement placement = new BuildPlacement(build, name, new Placement(level.dimension(), box.min().subtract(extent.min()), placed));
+		// The turned extent's minimum corner goes on the box's, which says where build space (0, 0, 0) ends up.
+		BuildBox turned = orientation.apply(build.extent(placed));
+		BuildPlacement placement = new BuildPlacement(build, name, new Placement(level.dimension(), box.min().subtract(turned.min()), placed, orientation));
 
 		// Blocks outside the build height cannot be set, so the copy would be cut off.
 		if (box.max().getY() > level.getMaxY()) {
@@ -277,7 +304,7 @@ public final class VcsCommandPlace {
 		}
 
 		try {
-			BuildPlacer.place(level, List.of(box), schematic, box);
+			BuildPlacer.place(level, List.of(box), schematic, box, orientation);
 		} catch (IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to place build '{}' v{} for {}", buildName, placed, player.getGameProfile().name(), e);
 			source.sendFailure(Component.literal("Failed to place: " + e.getMessage()));
@@ -315,7 +342,11 @@ public final class VcsCommandPlace {
 	 * corner one block below their feet, so the build hangs below them and extends east and south.
 	 */
 	static BuildBox atFeet(BuildBox extent, BlockPos feet) {
-		BlockPos min = new BlockPos(feet.getX(), feet.getY() - extent.sizeY(), feet.getZ());
+		return sized(extent, new BlockPos(feet.getX(), feet.getY() - extent.sizeY(), feet.getZ()));
+	}
+
+	/** A box the size of {@code extent} with its minimum corner at {@code min}. */
+	private static BuildBox sized(BuildBox extent, BlockPos min) {
 		return new BuildBox(min, min.offset(extent.sizeX() - 1, extent.sizeY() - 1, extent.sizeZ() - 1));
 	}
 

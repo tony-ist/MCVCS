@@ -187,7 +187,7 @@ public final class VcsCommandUnplace {
 		BuildBox box = placement.box();
 		try {
 			BuildDiff changes = BuildDiff.between(
-				BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box),
+				BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()),
 				BoxSnapshot.ofLevel(box, level));
 			return changes.size();
 		} catch (NoSuchFileException e) {

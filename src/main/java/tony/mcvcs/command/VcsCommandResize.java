@@ -147,11 +147,11 @@ public final class VcsCommandResize {
 			return 0;
 		}
 
-		Build build = placement.build().withNextVersion(resized.relativeTo(placement.origin()));
+		Build build = placement.build().withNextVersion(placement.toBuildSpace(resized));
 		int version = build.version();
 		build = build.withPlacement(placement.name(), placement.placement().withHead(version));
 		try {
-			BuildSaver.save(player, build, version, resized, level);
+			BuildSaver.save(player, placement.in(build), level);
 			drop(player);
 			BuildRegistry.select(player, build, placement.name());
 			source.sendSuccess(() -> Component.literal("Resized ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "

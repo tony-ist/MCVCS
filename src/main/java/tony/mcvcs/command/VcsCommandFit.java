@@ -92,7 +92,7 @@ public final class VcsCommandFit {
 			return 0;
 		}
 
-		Build build = placement.build().withNextVersion(fitted.relativeTo(placement.origin()));
+		Build build = placement.build().withNextVersion(placement.toBuildSpace(fitted));
 		int version = build.version();
 		build = build.withPlacement(placement.name(), placement.placement().withHead(version));
 		if (tag != null) {
@@ -101,7 +101,7 @@ public final class VcsCommandFit {
 		Build committed = build;
 
 		try {
-			BuildSaver.save(player, build, version, fitted, level);
+			BuildSaver.save(player, placement.in(build), level);
 			BuildRegistry.select(player, build, placement.name());
 
 			String verb = fitted.contains(box) ? "Expanded" : box.contains(fitted) ? "Shrank" : "Fitted";

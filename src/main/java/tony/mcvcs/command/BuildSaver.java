@@ -11,6 +11,7 @@ import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildStorage;
 import tony.mcvcs.build.Schematic;
 import tony.mcvcs.network.BuildSync;
@@ -68,16 +69,23 @@ public final class BuildSaver {
 	}
 
 	/**
-	 * Copies {@code box}, the world box of the placement the version is committed from, into a schematic anchored at
-	 * the configured origin, writes it as {@code build}'s version {@code version} and the build itself to
-	 * {@link BuildStorage} and tells every client about the new state of the build.
+	 * Copies the box of {@code placement}, the placement the version is committed from, into a schematic anchored at
+	 * the configured origin, writes it as its build's version {@link BuildPlacement#head} and the build itself to
+	 * {@link BuildStorage} and tells every client about the new state of the build. {@code placement} must already
+	 * be seen through the build with that version, which is the extent saved for it.
 	 * <p>
-	 * The schematic keeps the world coordinates it was copied from, but they are the coordinates of one placement and
-	 * say nothing about where the version belongs at another: that comes from the build's own
-	 * {@link Build#extent extents}, see {@link BuildPlacer}.
+	 * A version is always saved unturned, so the blocks of a turned or mirrored placement are turned back first, and
+	 * the schematic says they stand where they would had the placement not been turned, see
+	 * {@link BuildPlacement#unturnedBoxOf}. Those coordinates belong to one placement and say nothing about where the
+	 * version goes at another: that comes from the build's own {@link Build#extent extents}, see {@link BuildPlacer}.
 	 */
-	static Path save(ServerPlayer player, Build build, int version, BuildBox box, ServerLevel level) throws IOException {
-		Schematic schematic = new Schematic(ORIGIN_CORNER.of(box).offset(ORIGIN_OFFSET), BoxSnapshot.ofLevel(box, level));
+	static Path save(ServerPlayer player, BuildPlacement placement, ServerLevel level) throws IOException {
+		Build build = placement.build();
+		int version = placement.head();
+		BuildBox box = placement.box();
+		BuildBox unturned = placement.unturnedBoxOf(version);
+		BoxSnapshot blocks = BoxSnapshot.ofLevel(box, level).oriented(placement.orientation().inverse(), unturned);
+		Schematic schematic = new Schematic(ORIGIN_CORNER.of(unturned).offset(ORIGIN_OFFSET), blocks);
 		Path file = BuildStorage.save(build, version, schematic);
 		MCVCS.LOGGER.info("{} saved build '{}' v{} from {} in {} at {}", player.getGameProfile().name(), build.name(), version, box, level.dimension().identifier(), file);
 		// Builds are shared, so every client's list just changed; the caller's own selection is sent once it is updated.

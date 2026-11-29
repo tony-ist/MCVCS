@@ -97,7 +97,7 @@ public final class VcsCommandCheckout {
 		try {
 			// Whatever was built since the box last held a version is about to be wiped, so it has to be in a version first.
 			BuildDiff changes = BuildDiff.between(
-				BoxSnapshot.ofSchematic(from, BuildStorage.readSchematic(build.name(), placement.head()), from),
+				BoxSnapshot.ofSchematic(from, BuildStorage.readSchematic(build.name(), placement.head()), from, placement.orientation()),
 				BoxSnapshot.ofLevel(from, level));
 			uncommitted = changes.size();
 			inTheWay = nonAirOutside(to, from, level);
@@ -129,7 +129,7 @@ public final class VcsCommandCheckout {
 			clear.add(from);
 		}
 		try {
-			BuildPlacer.place(level, clear, schematic, to);
+			BuildPlacer.place(level, clear, schematic, to, placement.orientation());
 		} catch (IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to check out '{}' v{} for {}", placement.label(), checkedOut, player.getGameProfile().name(), e);
 			source.sendFailure(Component.literal("Failed to load: " + e.getMessage()));

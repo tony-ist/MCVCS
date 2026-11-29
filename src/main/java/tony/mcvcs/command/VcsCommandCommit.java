@@ -95,7 +95,7 @@ public final class VcsCommandCommit {
 		boolean enclosed = BoxExpansion.isEnclosed(box, level);
 
 		try {
-			BuildSaver.save(player, build, version, box, level);
+			BuildSaver.save(player, placement.in(build), level);
 			BuildRegistry.select(player, build, placement.name());
 
 			source.sendSuccess(() -> Component.literal("Saved ").append(VcsMessages.placement(placement)).append(" as " + committed.versionLabel(version) + " (" + box.volume() + " blocks)"), false);
@@ -119,7 +119,7 @@ public final class VcsCommandCommit {
 		BuildBox box = placement.box();
 		try {
 			return BuildDiff.between(
-				BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box),
+				BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()),
 				BoxSnapshot.ofLevel(box, level)).size() == 0;
 		} catch (IOException | IllegalArgumentException e) {
 			MCVCS.LOGGER.warn("Failed to compare '{}' with v{} for {}, so it is committed without checking for changes",

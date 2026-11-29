@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
+import tony.mcvcs.build.Orientation;
 import tony.mcvcs.build.Schematic;
 
 /**
@@ -37,6 +38,7 @@ public final class PreviewSender {
 		PayloadTypeRegistry.clientboundPlay().register(PlacePreviewBeginPayload.TYPE, PlacePreviewBeginPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlacePreviewClearPayload.TYPE, PlacePreviewClearPayload.STREAM_CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(PlacePreviewMovePayload.TYPE, PlacePreviewMovePayload.STREAM_CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(PlacePreviewTurnPayload.TYPE, PlacePreviewTurnPayload.STREAM_CODEC);
 	}
 
 	/** Whether the player's client has this mod and can therefore show previews. */
@@ -57,7 +59,7 @@ public final class PreviewSender {
 	 */
 	public static void send(ServerPlayer player, BuildPlacement placement, int version, Schematic schematic) {
 		BuildBox box = placement.viewBoxOf(version);
-		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, placement.boxOf(version));
+		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, placement.boxOf(version), placement.orientation());
 		ServerPlayNetworking.send(player, new PreviewBeginPayload(placement.label(), version, placement.dimension(), box));
 		stream(player, snapshot);
 	}
@@ -69,13 +71,14 @@ public final class PreviewSender {
 	/**
 	 * Streams {@code schematic}, the version {@code /vcs place} is about to put down, to {@code player} so the client
 	 * draws it at {@code box} until the player moves it or confirms. Nothing in the world is touched; the box is the
-	 * version's own size, so its blocks fill it exactly.
+	 * version's own size, so its blocks fill it exactly. They are sent unturned: the client turns and mirrors the copy
+	 * itself, see {@link PlacePreviewTurnPayload}.
 	 *
 	 * @param label how the placement would be named, e.g. {@code tower/p2}
 	 * @param force whether the command was given {@code -f}, which the client needs to colour the box
 	 */
 	public static void sendPlace(ServerPlayer player, String label, int version, ResourceKey<Level> dimension, BuildBox box, Schematic schematic, boolean force) {
-		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, box);
+		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, box, Orientation.NONE);
 		ServerPlayNetworking.send(player, new PlacePreviewBeginPayload(label, version, dimension, box, force));
 		stream(player, snapshot);
 	}

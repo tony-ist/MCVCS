@@ -81,7 +81,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
 ### Copies
 
 - `/vcs place <buildname> [version|label|latest] [copyname] [-f]`\
-  Shows a copy of the build where you stand. Move it with the numpad keys or `Left Alt` + scroll, then press numpad `5` or run `/vcs confirmPlace` to place it.
+  Shows a copy of the build where you stand. Move it with the numpad keys or `Left Alt` + scroll, turn it with `Left Control` + scroll, or mirror it by holding `Left Control` and left-clicking a side of it. Then press numpad `5` or run `/vcs confirmPlace` to place it.
   - `-f`: allows placing over existing blocks, overwriting them.
 - `/vcs confirmPlace [-f]`\
   Places the copy and selects it.
@@ -119,6 +119,8 @@ With the mod on your client, pressing `V` **selects** the build you are looking 
 Pressing `B` opens the **builds screen**, and pressing it again closes it.
 
 Holding left alt and scrolling **moves** the `/vcs place` preview around, or **moves** a side of the `/vcs resize` box. Pressing alt picks the direction the wheel works along, shown with arrows: through the side you look at, or, looking at none, the direction you look along most.
+
+Holding sprint (`Left Control`) and scrolling **turns** the `/vcs place` preview a quarter turn per notch. Holding sprint and left-clicking a side of it **mirrors** it. The copy is placed the way it faces, and you can still save it and load other versions into it as usual.
 
 Every key can be **rebound** like any other under Options, Controls, Key Binds, in the MCVCS category.
 

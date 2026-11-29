@@ -14,13 +14,15 @@ import tony.mcvcs.MCVCS;
 import tony.mcvcs.client.preview.PreviewManager;
 
 /**
- * A line at the bottom middle of the screen, there for as long as a {@code /vcs place} copy is shown, saying that it
- * is only a preview and how to move and place it. Unlike the action bar it does not fade, so it is still there when
+ * Two lines at the bottom middle of the screen, there for as long as a {@code /vcs place} copy is shown, saying how
+ * to move, place, turn and mirror it. Unlike the action bar it does not fade, so it is still there when
  * the player comes back to the copy later.
  */
 public final class PlacePreviewHint {
 	/** Above the action bar, which is centred 68 pixels up from the bottom, so the two never overlap. */
 	private static final int OFFSET_FROM_BOTTOM = 84;
+	/** How far apart the two lines are, a line of text and the backdrop around it. */
+	private static final int LINE_HEIGHT = 12;
 
 	private PlacePreviewHint() {
 	}
@@ -38,13 +40,26 @@ public final class PlacePreviewHint {
 			.append(" to place");
 	}
 
+	/** E.g. {@code Hold Left Control and scroll to turn, or left-click a side to mirror}, the key in green. */
+	public static Component turnMessage() {
+		return Component.literal("Hold ")
+			.append(PlacePreviewKeys.keyName(Minecraft.getInstance().options.keySprint).copy().withStyle(ChatFormatting.GREEN))
+			.append(" and scroll to turn, or left-click a side to mirror");
+	}
+
 	private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
 		if (PreviewManager.place() == null) {
 			return;
 		}
 		Font font = Minecraft.getInstance().font;
-		Component message = message();
+		int y = graphics.guiHeight() - OFFSET_FROM_BOTTOM;
+		line(graphics, font, message(), y);
+		line(graphics, font, turnMessage(), y - LINE_HEIGHT);
+	}
+
+	/** Draws {@code message} centred across the screen at height {@code y}. */
+	private static void line(GuiGraphicsExtractor graphics, Font font, Component message, int y) {
 		int width = font.width(message);
-		graphics.textWithBackdrop(font, message, (graphics.guiWidth() - width) / 2, graphics.guiHeight() - OFFSET_FROM_BOTTOM, width, ARGB.white(255));
+		graphics.textWithBackdrop(font, message, (graphics.guiWidth() - width) / 2, y, width, ARGB.white(255));
 	}
 }
