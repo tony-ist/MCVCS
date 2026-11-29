@@ -1,0 +1,113 @@
+package tony.mcvcs.gametest;
+
+import static tony.mcvcs.gametest.BrowserTestSupport.HALL;
+import static tony.mcvcs.gametest.BrowserTestSupport.TOWER;
+import static tony.mcvcs.gametest.BrowserTestSupport.assertLeftOf;
+import static tony.mcvcs.gametest.BrowserTestSupport.assertTopLeft;
+import static tony.mcvcs.gametest.BrowserTestSupport.clickButton;
+import static tony.mcvcs.gametest.BrowserTestSupport.clickCentre;
+import static tony.mcvcs.gametest.BrowserTestSupport.clickHeader;
+import static tony.mcvcs.gametest.BrowserTestSupport.hall;
+import static tony.mcvcs.gametest.BrowserTestSupport.inWorld;
+import static tony.mcvcs.gametest.BrowserTestSupport.open;
+import static tony.mcvcs.gametest.BrowserTestSupport.screenshot;
+import static tony.mcvcs.gametest.BrowserTestSupport.tower;
+import static tony.mcvcs.gametest.BrowserTestSupport.visibleHeaderButton;
+import static tony.mcvcs.gametest.BrowserTestSupport.waitForAllVersions;
+import static tony.mcvcs.gametest.BrowserTestSupport.waitForReady;
+import static tony.mcvcs.gametest.VcsTestSupport.runCommand;
+
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import org.lwjgl.glfw.GLFW;
+
+import tony.mcvcs.client.browser.BuildBrowserScreen;
+import tony.mcvcs.client.browser.VersionPickerScreen;
+import tony.mcvcs.client.build.ClientPlacements;
+import tony.mcvcs.client.preview.PlacePreview;
+import tony.mcvcs.client.preview.PreviewManager;
+
+/**
+ * A cell's Place button starts {@code /vcs place} of its build: straight away for a build with one version, after
+ * asking which, newest first, for one with several. While a copy is being placed, the overlay's top left corner shows
+ * Confirm place and Cancel place, which drops the copy.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class VcsBrowserPlaceGameTest extends VcsGameTest {
+	@Override
+	protected void run(ClientGameTestContext context) {
+		inWorld(context, singleplayer -> {
+			tower(context, singleplayer, 2);
+			hall(context, singleplayer);
+
+			open(context);
+			if (context.computeOnClient(client -> visibleHeaderButton(client, BuildBrowserScreen.CANCEL_PLACE)) != null) {
+				throw new AssertionError("Expected no Cancel place button while nothing is being placed");
+			}
+			if (context.computeOnClient(client -> visibleHeaderButton(client, BuildBrowserScreen.CONFIRM_PLACE)) != null) {
+				throw new AssertionError("Expected no Confirm place button while nothing is being placed");
+			}
+
+			// The hall has only one version, so Place closes the overlay and starts placing it straight away.
+			clickButton(context, HALL, BuildBrowserScreen.PLACE);
+			context.waitFor(client -> client.screen == null);
+			waitForPlacing(context, HALL + "/p2", 1);
+			// While it is being placed, the overlay shows Confirm place in its top left corner and Cancel place right of it,
+			// which drops the copy and hides both.
+			open(context);
+			context.waitFor(client -> visibleHeaderButton(client, BuildBrowserScreen.CANCEL_PLACE) != null);
+			assertTopLeft(context, BuildBrowserScreen.CONFIRM_PLACE);
+			assertLeftOf(context, BuildBrowserScreen.CONFIRM_PLACE, BuildBrowserScreen.CANCEL_PLACE);
+			screenshot(context, "mcvcs-builds-overlay-cancel-place");
+			clickHeader(context, BuildBrowserScreen.CANCEL_PLACE);
+			context.waitFor(client -> PreviewManager.place() == null);
+			context.waitFor(client -> visibleHeaderButton(client, BuildBrowserScreen.CANCEL_PLACE) == null
+				&& visibleHeaderButton(client, BuildBrowserScreen.CONFIRM_PLACE) == null);
+			context.waitForScreen(BuildBrowserScreen.class);
+
+			// The tower has two, so Place asks which, newest first, each with its preview and tags.
+			waitForReady(context, TOWER, 2);
+			clickButton(context, TOWER, BuildBrowserScreen.PLACE);
+			context.waitForScreen(VersionPickerScreen.class);
+			waitForAllVersions(context, TOWER);
+			screenshot(context, "mcvcs-builds-overlay-versions");
+			// Escape goes back to the overlay.
+			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			context.waitForScreen(BuildBrowserScreen.class);
+
+			// Clicking a version closes both and starts placing it where the player stands.
+			clickButton(context, TOWER, BuildBrowserScreen.PLACE);
+			context.waitForScreen(VersionPickerScreen.class);
+			clickVersion(context, 1);
+			context.waitFor(client -> client.screen == null);
+			waitForPlacing(context, TOWER + "/p2", 1);
+			// The copy hangs below the player's feet, so they look down at it.
+			context.runOnClient(client -> client.player.setXRot(90.0f));
+			context.waitTicks(5);
+			context.takeScreenshot("mcvcs-builds-overlay-placing");
+			// Placed for good, the tower has a second copy.
+			runCommand(context, "vcs confirmPlace -f");
+			context.waitFor(client -> ClientPlacements.all().stream().filter(placement -> placement.build().equals(TOWER)).count() == 2);
+			context.runOnClient(client -> client.player.setXRot(0.0f));
+		});
+	}
+
+	private static void waitForPlacing(ClientGameTestContext context, String label, int version) {
+		context.waitFor(client -> {
+			PlacePreview place = PreviewManager.place();
+			return place != null && place.blocks().name().equals(label) && place.blocks().version() == version;
+		});
+	}
+
+	/** Clicks the cell of version {@code version} in the version picker. */
+	private static void clickVersion(ClientGameTestContext context, int version) {
+		ScreenRectangle cell = context.computeOnClient(client -> {
+			ScreenRectangle found = client.screen instanceof VersionPickerScreen screen ? screen.cellOf(version) : null;
+			if (found == null) {
+				throw new AssertionError("Expected a cell for v" + version + " on " + client.screen);
+			}
+			return found;
+		});
+		clickCentre(context, cell);
+	}
+}
