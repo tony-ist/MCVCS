@@ -9,6 +9,8 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -21,6 +23,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
@@ -28,6 +31,7 @@ import org.jspecify.annotations.Nullable;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
+import tony.mcvcs.client.config.ClientConfigScreen;
 import tony.mcvcs.client.diff.DiffManager;
 import tony.mcvcs.client.place.PlacePreviewKeys;
 import tony.mcvcs.client.preview.PreviewManager;
@@ -138,6 +142,8 @@ public final class BuildBrowserScreen extends Screen {
 	public static final String DESELECT = "Deselect";
 	public static final String UNPLACE = "Unplace";
 	public static final String RESIZE = "Resize";
+	/** Label of the header menu's last item, drawn after a gear, which opens {@link ClientConfigScreen} and comes back here. */
+	public static final String SETTINGS = "Settings";
 	/** Label of the header button right of {@link #CANCEL_PLACE}, shown only while a {@code /vcs resize} is going on. */
 	public static final String CANCEL_RESIZE = "✖ Cancel resizing";
 	/** Label of the header button left of {@link #CANCEL_RESIZE}, shown with it, which saves the box as {@code /vcs confirmResize} does. */
@@ -193,6 +199,7 @@ public final class BuildBrowserScreen extends Screen {
 	private final Button deselect = Button.builder(Component.literal(DESELECT), button -> deselect()).build();
 	private final Button unplace = Button.builder(Component.literal(UNPLACE), button -> openUnplace()).build();
 	private final Button resize = Button.builder(Component.literal(RESIZE), button -> startResize()).build();
+	private final Button settings = new GearButton(SETTINGS, "Preview size, labels, colors of changes and more", button -> openSettings());
 	/** The header's cancel resize button, right of the cancel place button, visible only while a {@code /vcs resize} is going on. */
 	private @Nullable Button cancelResize;
 	/** The header's confirm resize button, left of the cancel resize button and shown with it. */
@@ -541,6 +548,14 @@ public final class BuildBrowserScreen extends Screen {
 		}
 	}
 
+	/** Opens the settings, which come back to this overlay when closed; a new preview size shows at once. */
+	private void openSettings() {
+		closeHeaderMenu();
+		if (minecraft != null) {
+			minecraft.setScreen(new ClientConfigScreen(this));
+		}
+	}
+
 	/** Runs {@code /vcs deselect}, keeping the overlay open. */
 	private void deselect() {
 		closeHeaderMenu();
@@ -572,7 +587,7 @@ public final class BuildBrowserScreen extends Screen {
 	}
 
 	private List<Button> headerMenuItems() {
-		return List.of(deselect, resize, unplace);
+		return List.of(deselect, resize, unplace, settings);
 	}
 
 	private void closeHeaderMenu() {
@@ -659,7 +674,8 @@ public final class BuildBrowserScreen extends Screen {
 
 	/** The open menu of {@code items}, hanging from the three dots {@code dots} and lined up with their right edge, over everything else. */
 	private void menu(GuiGraphicsExtractor graphics, Button dots, List<Button> items, int mouseX, int mouseY, float partialTick) {
-		int itemWidth = items.stream().mapToInt(item -> font.width(item.getMessage())).max().orElse(0) + BUTTON_PADDING;
+		int itemWidth = items.stream().mapToInt(item -> font.width(item.getMessage()) + (item instanceof GearButton ? GearButton.ICON_ROOM : 0))
+			.max().orElse(0) + BUTTON_PADDING;
 		int right = dots.getRight();
 		int top = dots.getBottom() + 1;
 		int left = right - itemWidth - 2 * MENU_PADDING;
@@ -1098,6 +1114,73 @@ public final class BuildBrowserScreen extends Screen {
 			for (int i = 0; i < 3; i++) {
 				graphics.fill(left + 3 * i, top, left + 3 * i + 2, top + 2, WHITE);
 			}
+		}
+	}
+
+	/** A button with a pixel-art gear left of its label, the pair centred; lit from the top left, with a drop shadow like the text's. */
+	private static final class GearButton extends Button {
+		/** The gear, row by row: eight teeth around a ring with a hole in the middle. */
+		private static final String[] GEAR = {
+			"....###....",
+			".##.###.##.",
+			".#########.",
+			"..#######..",
+			"####...####",
+			"####...####",
+			"####...####",
+			"..#######..",
+			".#########.",
+			".##.###.##.",
+			"....###....",
+		};
+		private static final int SIZE = GEAR.length;
+		/** Space between the gear and the label. */
+		private static final int ICON_GAP = 4;
+		/** Width the gear takes beyond the label's own. */
+		static final int ICON_ROOM = SIZE + ICON_GAP;
+		private static final int LIT = 0xFFFFFFFF;
+		private static final int BODY = 0xFFC6C6C6;
+		private static final int SHADED = 0xFF8B8B8B;
+		private static final int SHADOW = 0xFF3F3F3F;
+
+		GearButton(String label, String tooltip, OnPress onPress) {
+			super(0, 0, 0, 0, Component.literal(label), onPress, DEFAULT_NARRATION);
+			setTooltip(Tooltip.create(Component.literal(tooltip)));
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+			extractDefaultSprite(graphics);
+			Font font = Minecraft.getInstance().font;
+			int left = getX() + (getWidth() - ICON_ROOM - font.width(getMessage())) / 2;
+			int top = getY() + (getHeight() - SIZE) / 2;
+			for (int row = 0; row < SIZE; row++) {
+				for (int column = 0; column < SIZE; column++) {
+					if (solid(row, column)) {
+						fillPixel(graphics, left + column + 1, top + row + 1, SHADOW);
+					}
+				}
+			}
+			for (int row = 0; row < SIZE; row++) {
+				for (int column = 0; column < SIZE; column++) {
+					if (solid(row, column)) {
+						int color = !solid(row - 1, column) || !solid(row, column - 1) ? LIT
+							: !solid(row + 1, column) || !solid(row, column + 1) ? SHADED
+							: BODY;
+						fillPixel(graphics, left + column, top + row, color);
+					}
+				}
+			}
+			int textColor = active ? 0xFFFFFFFF : 0xFFA0A0A0;
+			graphics.text(font, getMessage(), left + ICON_ROOM, getY() + (getHeight() - font.lineHeight) / 2 + 1, ARGB.multiplyAlpha(textColor, alpha));
+		}
+
+		private void fillPixel(GuiGraphicsExtractor graphics, int x, int y, int color) {
+			graphics.fill(x, y, x + 1, y + 1, ARGB.multiplyAlpha(color, alpha));
+		}
+
+		private static boolean solid(int row, int column) {
+			return row >= 0 && row < SIZE && column >= 0 && column < SIZE && GEAR[row].charAt(column) == '#';
 		}
 	}
 }

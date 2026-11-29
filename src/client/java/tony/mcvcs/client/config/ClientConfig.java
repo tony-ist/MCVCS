@@ -43,7 +43,8 @@ import tony.mcvcs.diff.ChangeKind;
  *   "changedColor": "#7FAEFF"
  * }
  * </pre>
- * The settings can be changed in game on {@link ClientConfigScreen}, which Mod Menu opens with its Config button.
+ * The settings can be changed in game on {@link ClientConfigScreen}, which the builds overlay's Settings item and Mod
+ * Menu's Config button open.
  * The file is written with its defaults the first time the client starts without one, so there is something to edit,
  * and read again whenever a world or server is joined, so an edit takes hold without restarting the game. A file
  * that cannot be read is logged and ignored, leaving the settings as they were: a typo in it must not stop the mod

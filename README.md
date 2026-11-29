@@ -128,7 +128,7 @@ Every key can be **rebound** like any other under Options, Controls, Key Binds, 
 
 ## Client settings
 
-What belongs to neither the key binds screen nor the server lives in `config/mcvcs.json`, written with its defaults the first time you run the mod. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its **Config** button opens a screen to change them in game; they are saved when the screen is closed.
+What belongs to neither the key binds screen nor the server lives in `config/mcvcs.json`, written with its defaults the first time you run the mod. To change them in game, open the builds screen and pick **Settings** from the **⋮** menu in the top right corner. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its **Config** button opens the same screen. They are saved when the screen is closed.
 
 ```json
 {
@@ -226,18 +226,17 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 - Better changes: maybe not calculate diffs on every overlay load and be able to diff between versions
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
-- Confirm you want to resize when there are uncommited changes
-- Copy/move MCVCS config to the mod settings, not only usable from mod menu
 - Sorting options for builds: name, modified, created
 
 ### Nice to have
 
 - /vcs tag latest 1.0.0 should be possible and autocomplete latest. /vcs tag 1.0.0 should tag head by default
 - Archiving versions of builds so that they are not shown in lists
-- When modifying build, update diff in real time
+- When modifying build, update diff in real time, but do not lag the client too much
 - Disable sounds in test client so that I don't get jumpscared. Also make it creative mode and spanw player as flying not falling if he's in midair
 - Render label of the build on the nearest edge to the player. This way labels of the big builds will be seen better.
 - /vcs off command to turn off diff and preview
 - In tests display test name and sequential number and all number of tests running in chat or just screen.
 - Renaming placements
 - Split overlay tests into different game test files
+- Confirm you want to resize when there are uncommited changes

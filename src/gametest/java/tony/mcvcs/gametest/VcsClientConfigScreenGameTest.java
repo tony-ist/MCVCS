@@ -4,8 +4,12 @@ import java.nio.file.Files;
 
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.CommonComponents;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -16,7 +20,8 @@ import tony.mcvcs.diff.ChangeKind;
 
 /**
  * The settings screen Mod Menu opens: it shows every setting, a click on a toggle flips it, a color opens the picker,
- * and closing the screen puts the settings in force and writes them to {@code config/mcvcs.json}.
+ * and closing the screen puts the settings in force and writes them to {@code config/mcvcs.json}. Reset to Defaults
+ * asks first, and only Reset brings the defaults back.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsClientConfigScreenGameTest extends VcsGameTest {
@@ -113,10 +118,57 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 			if (!json.contains("\"changedColor\": \"#FF9F43\"")) {
 				throw new AssertionError("Expected \"changedColor\": \"#FF9F43\" in the config file but it holds " + json);
 			}
+
+			checkReset(context);
 		} finally {
 			// Back to the defaults, so the other tests see labels.
 			context.runOnClient(client -> ClientConfig.save(ClientConfig.Settings.DEFAULT));
 		}
+	}
+
+	/** Reset to Defaults asks first: Cancel keeps the settings, Reset puts the defaults in force and on the screen. */
+	private static void checkReset(ClientGameTestContext context) {
+		ClientConfig.Settings changed = context.computeOnClient(client -> ClientConfig.settings());
+		if (changed.equals(ClientConfig.Settings.DEFAULT)) {
+			throw new AssertionError("Expected changed settings to reset");
+		}
+		context.runOnClient(client -> client.setScreen(new ClientConfigScreen(client.screen)));
+		context.waitForScreen(ClientConfigScreen.class);
+		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).resetButton()));
+		context.waitForScreen(ConfirmScreen.class);
+		context.takeScreenshot("mcvcs-config-reset-confirm");
+		clickCenter(context, context.computeOnClient(client -> buttonOf(client.screen, CommonComponents.GUI_CANCEL.getString())));
+		context.waitForScreen(ClientConfigScreen.class);
+		context.runOnClient(client -> {
+			if (!((ClientConfigScreen) client.screen).settings().equals(changed) || !ClientConfig.settings().equals(changed)) {
+				throw new AssertionError("Expected Cancel to keep the settings but got " + ClientConfig.settings());
+			}
+		});
+
+		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).resetButton()));
+		context.waitForScreen(ConfirmScreen.class);
+		clickCenter(context, context.computeOnClient(client -> buttonOf(client.screen, "Reset")));
+		context.waitForScreen(ClientConfigScreen.class);
+		context.runOnClient(client -> {
+			if (!ClientConfig.settings().equals(ClientConfig.Settings.DEFAULT)) {
+				throw new AssertionError("Expected the defaults in force after Reset but got " + ClientConfig.settings());
+			}
+			if (!((ClientConfigScreen) client.screen).settings().equals(ClientConfig.Settings.DEFAULT)) {
+				throw new AssertionError("Expected the screen to show the defaults after Reset but got " + ((ClientConfigScreen) client.screen).settings());
+			}
+		});
+		context.takeScreenshot("mcvcs-config-reset-done");
+		context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+		context.waitForScreen(TitleScreen.class);
+	}
+
+	/** Where the button labelled {@code label} on {@code screen} is. */
+	private static ScreenRectangle buttonOf(Screen screen, String label) {
+		return screen.children().stream()
+			.filter(child -> child instanceof Button button && button.getMessage().getString().equals(label))
+			.map(child -> ((Button) child).getRectangle())
+			.findFirst()
+			.orElseThrow(() -> new AssertionError("Expected a " + label + " button on " + screen));
 	}
 
 	private static void clickCenter(ClientGameTestContext context, @Nullable ScreenRectangle area) {

@@ -13,21 +13,26 @@ import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.diff.ChangeKind;
 
 /**
- * The settings of {@link ClientConfig} as a vanilla options screen, opened by Mod Menu's Config button. The settings
+ * The settings of {@link ClientConfig} as a vanilla options screen, opened by the builds overlay's Settings item and by
+ * Mod Menu's Config button. The settings
  * are saved to the file and put in force when the screen is closed, however it is closed.
  * <p>
  * The turning speed is set in whole degrees per second, and the auto download limit picked from a few steps, keeping
  * any other value the file holds among them. A setting left untouched keeps the exact value the file gave it. The
- * colors of the highlighted changes each open a {@link ColorPickerScreen}, which comes back here.
+ * colors of the highlighted changes each open a {@link ColorPickerScreen}, which comes back here. Reset to Defaults
+ * puts every setting back to its default, once confirmed.
  */
 public final class ClientConfigScreen extends OptionsSubScreen {
 	/** Auto download limits to pick from: never, a power of ten in between, and always. */
@@ -45,6 +50,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final Map<ChangeKind, Integer> colors = new EnumMap<>(ChangeKind.class);
 	/** The buttons opening the color picker, laid out anew with the list. */
 	private final Map<ChangeKind, ColorButton> colorButtons = new EnumMap<>(ChangeKind.class);
+	private @Nullable Button resetButton;
 
 	public ClientConfigScreen(Screen parent) {
 		super(parent, Minecraft.getInstance().options, Component.translatable("options.mcvcs.title"));
@@ -99,6 +105,42 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		list.addSmall(buttons);
 		list.addHeader(Component.translatable("options.mcvcs.overlay"));
 		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit);
+	}
+
+	/** Reset to Defaults left of Done, as the key binds screen has Reset Keys. */
+	@Override
+	protected void addFooter() {
+		LinearLayout footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
+		resetButton = footer.addChild(Button.builder(Component.translatable("options.mcvcs.reset"), button -> confirmReset()).build());
+		footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).build());
+	}
+
+	/**
+	 * Asks before putting every setting back to its default. Yes saves the defaults and opens this screen afresh
+	 * showing them; No comes back here with the settings as they were picked.
+	 */
+	private void confirmReset() {
+		Minecraft client = minecraft;
+		if (client == null) {
+			return;
+		}
+		if (list != null) {
+			list.applyUnsavedChanges();
+		}
+		client.setScreen(new ConfirmScreen(reset -> {
+			if (reset) {
+				ClientConfig.save(ClientConfig.Settings.DEFAULT);
+				client.setScreen(new ClientConfigScreen(lastScreen));
+			} else {
+				client.setScreen(this);
+			}
+		}, Component.translatable("options.mcvcs.reset.title"), Component.translatable("options.mcvcs.reset.message"),
+			Component.translatable("options.mcvcs.reset.confirm"), CommonComponents.GUI_CANCEL));
+	}
+
+	/** Where the Reset to Defaults button is laid out now, for tests to click; null if nowhere. */
+	public @Nullable ScreenRectangle resetButton() {
+		return resetButton == null ? null : resetButton.getRectangle();
 	}
 
 	private static Component colorName(ChangeKind kind) {

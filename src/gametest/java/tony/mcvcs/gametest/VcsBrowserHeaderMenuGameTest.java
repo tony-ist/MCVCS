@@ -31,12 +31,14 @@ import tony.mcvcs.client.browser.CommitPreview;
 import tony.mcvcs.client.browser.Thumbnail;
 import tony.mcvcs.client.browser.UnplaceScreen;
 import tony.mcvcs.client.build.ClientPlacements;
+import tony.mcvcs.client.config.ClientConfigScreen;
 import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.network.BuildSummary;
 
 /**
  * With the hall's only copy selected and one of its blocks changed, the three dots right of Create open a menu:
- * Deselect drops the selection, keeping the overlay open; Resize starts resizing, and the overlay's top left corner
+ * Settings opens the settings screen, which comes back to the overlay; Deselect drops the selection, keeping the
+ * overlay open; Resize starts resizing, and the overlay's top left corner
  * then shows Confirm resizing and Cancel resizing; Unplace asks whether to remove the copy, with its preview, a
  * warning about the unsaved change and the box to keep the blocks unticked, and Cancel keeps it. Ticked, Remove takes
  * it out of the build and leaves its blocks, and with nothing selected Unplace and Deselect are greyed out.
@@ -64,6 +66,20 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 			// Escape closes only the menu.
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(BuildBrowserScreen.UNPLACE) == null);
+
+			// Settings opens the settings screen, and closing it comes back to the overlay.
+			openMenu(context, BuildBrowserScreen.SETTINGS);
+			ScreenRectangle settings = hoverItem(context, BuildBrowserScreen.SETTINGS);
+			context.waitTicks(2);
+			context.takeScreenshot("mcvcs-builds-overlay-header-menu-settings");
+			clickCentre(context, settings);
+			context.waitForScreen(ClientConfigScreen.class);
+			screenshot(context, "mcvcs-builds-overlay-settings");
+			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			context.waitForScreen(BuildBrowserScreen.class);
+			if (context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).headerMenuItemOf(BuildBrowserScreen.SETTINGS)) != null) {
+				throw new AssertionError("Expected the menu to be closed on coming back from the settings");
+			}
 
 			// Deselect drops the selection and keeps the overlay open; select the hall again for the rest.
 			clickItem(context, BuildBrowserScreen.DESELECT);
