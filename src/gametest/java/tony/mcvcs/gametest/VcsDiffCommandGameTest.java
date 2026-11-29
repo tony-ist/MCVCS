@@ -34,6 +34,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -97,13 +98,10 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 				middle, new Expected(ChangeKind.CHANGED, Blocks.STONE, Blocks.DIAMOND_BLOCK, false),
 				barrel, new Expected(ChangeKind.CHANGED, Blocks.BARREL, Blocks.BARREL, true)
 			));
-			// The changed blocks are next to each other but differ in kind, so each gets a box of its own.
-			assertHighlights(diff, List.of(
-				new DiffHighlights.Highlight(blockBox(barrel), ChangeKind.CHANGED),
-				new DiffHighlights.Highlight(blockBox(gold), ChangeKind.REMOVED),
-				new DiffHighlights.Highlight(blockBox(middle), ChangeKind.CHANGED),
-				new DiffHighlights.Highlight(blockBox(hole), ChangeKind.ADDED)
-			));
+			// The changed blocks touch but differ in kind (the two changed ones only diagonally), so each is a cube of
+			// its own: 6 faces and 12 edges.
+			assertShell(diff.shell(), Map.of(ChangeKind.CHANGED, 12, ChangeKind.REMOVED, 6, ChangeKind.ADDED, 6),
+				Map.of(ChangeKind.CHANGED, 24, ChangeKind.REMOVED, 12, ChangeKind.ADDED, 12));
 
 			lookAt(context, min, max);
 			screenshotLastFrame(context, "mcvcs-vcs-diff");
@@ -136,7 +134,46 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 
 			// Neighbouring blocks changed the same way merge into one box; unchanged blocks between them keep them apart.
 			assertMerging(box);
+
+			screenshotShell(context, singleplayer);
 		}
+	}
+
+	/**
+	 * A bigger build to look at: a front wall swapped for diamond, framed by an L of added planks, and a 2x2x2 hole dug
+	 * into the side. Each region shows as one tinted surface outlined only where it turns a corner.
+	 */
+	private static void screenshotShell(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		BlockPos min = playerPos(singleplayer).offset(-9, 0, 4);
+		BlockPos max = min.offset(6, 3, 4);
+		fill(singleplayer, min, max, Blocks.STONE.defaultBlockState());
+		// The front's east two columns and top row start out empty, to be filled in later.
+		fill(singleplayer, min.offset(5, 0, 0), min.offset(6, 3, 0), Blocks.AIR.defaultBlockState());
+		fill(singleplayer, min.offset(0, 3, 0), min.offset(4, 3, 0), Blocks.AIR.defaultBlockState());
+		create(context, singleplayer, BUILD_NAME + "-shell", min, max);
+
+		fill(singleplayer, min, min.offset(4, 2, 0), Blocks.DIAMOND_BLOCK.defaultBlockState());
+		fill(singleplayer, min.offset(5, 0, 0), min.offset(6, 3, 0), Blocks.OAK_PLANKS.defaultBlockState());
+		fill(singleplayer, min.offset(0, 3, 0), min.offset(4, 3, 0), Blocks.OAK_PLANKS.defaultBlockState());
+		fill(singleplayer, min.offset(5, 1, 2), min.offset(6, 2, 3), Blocks.AIR.defaultBlockState());
+
+		runCommand(context, "vcs changes");
+		context.waitFor(client -> {
+			ClientDiff diff = DiffManager.active();
+			return diff != null && diff.name().startsWith(BUILD_NAME + "-shell");
+		});
+		lookAt(context, min, max);
+		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		context.waitTicks(2);
+		screenshotLastFrame(context, "mcvcs-vcs-diff-shell");
+	}
+
+	private static void fill(TestSingleplayerContext singleplayer, BlockPos from, BlockPos to, BlockState state) {
+		singleplayer.getServer().runOnServer(server -> {
+			for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+				server.overworld().setBlockAndUpdate(pos, state);
+			}
+		});
 	}
 
 	private record Expected(ChangeKind kind, Block from, Block to, boolean dataChanged) {
@@ -200,15 +237,22 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		}
 	}
 
-	private static void assertHighlights(ClientDiff diff, List<DiffHighlights.Highlight> expected) {
-		if (!diff.highlights().equals(expected)) {
-			throw new AssertionError("Expected highlights " + expected + " but got " + diff.highlights());
+	/** The shell has exactly the given number of faces and edges per kind of change. */
+	private static void assertShell(DiffHighlights.Shell shell, Map<ChangeKind, Integer> faces, Map<ChangeKind, Integer> edges) {
+		for (ChangeKind kind : ChangeKind.values()) {
+			long faceCount = shell.faces().stream().filter(f -> f.kind() == kind).count();
+			long edgeCount = shell.edges().stream().filter(e -> e.kind() == kind).count();
+			if (faceCount != faces.getOrDefault(kind, 0) || edgeCount != edges.getOrDefault(kind, 0)) {
+				throw new AssertionError("Expected " + faces.getOrDefault(kind, 0) + " faces and " + edges.getOrDefault(kind, 0) + " edges for "
+					+ kind + " but got " + faceCount + " and " + edgeCount + ": " + shell);
+			}
 		}
 	}
 
 	/**
-	 * Without the world: a full row of changes of one kind along z merges into one box, one of a different kind
-	 * next to it stays separate, and a single block cut off by an unchanged one gets its own box.
+	 * Without the world: a full column of changes of one kind merges into one cuboid shell, one of a different kind
+	 * next to it keeps its own, a single block cut off by an unchanged one gets its own, and an L of blocks gets only
+	 * its outline, concave corner included, with no edges between its blocks.
 	 */
 	private static void assertMerging(BuildBox box) {
 		BlockPos min = box.min();
@@ -225,18 +269,28 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 			// East column, top, far z: added but separated from the west column by the middle one.
 			new BlockChange(new BlockPos(max.getX(), max.getY(), max.getZ()), Blocks.AIR.defaultBlockState(), Blocks.STONE.defaultBlockState())
 		));
-		List<DiffHighlights.Highlight> expected = List.of(
-			new DiffHighlights.Highlight(new AABB(min.getX(), min.getY(), min.getZ(), min.getX() + 1, max.getY() + 1, max.getZ() + 1), ChangeKind.ADDED),
-			new DiffHighlights.Highlight(blockBox(new BlockPos(min.getX() + 1, max.getY(), min.getZ())), ChangeKind.REMOVED),
-			new DiffHighlights.Highlight(blockBox(new BlockPos(max.getX(), max.getY(), max.getZ())), ChangeKind.ADDED)
-		);
-		List<DiffHighlights.Highlight> actual = DiffHighlights.merge(diff);
-		if (!actual.equals(expected)) {
-			throw new AssertionError("Expected merged highlights " + expected + " but got " + actual);
+		DiffHighlights.Shell shell = DiffHighlights.build(diff);
+		assertShell(shell, Map.of(ChangeKind.ADDED, 12, ChangeKind.REMOVED, 6), Map.of(ChangeKind.ADDED, 24, ChangeKind.REMOVED, 12));
+		// The column's west face is one 2x2 rectangle, outset just past the blocks.
+		double west = min.getX() - DiffHighlights.OUTSET;
+		boolean westFace = shell.faces().stream().anyMatch(f -> f.kind() == ChangeKind.ADDED
+			&& f.a().x == west && f.b().x == west && f.c().x == west && f.d().x == west
+			&& new AABB(f.a(), f.c()).getYsize() == 2 && new AABB(f.a(), f.c()).getZsize() == 2);
+		if (!westFace) {
+			throw new AssertionError("Expected the added column's west side as one 2x2 face but got " + shell.faces());
 		}
-	}
 
-	private static AABB blockBox(BlockPos pos) {
-		return new AABB(pos);
+		// An L of three blocks on the bottom layer: two rectangles on top and on the bottom, six sides (two of them
+		// merged along the long outer walls), and 6 + 6 + 6 edges around its six corners.
+		BuildDiff ell = new BuildDiff(box, List.of(
+			new BlockChange(min, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
+			new BlockChange(min.east(), Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()),
+			new BlockChange(min.south(), Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState())
+		));
+		assertShell(DiffHighlights.build(ell), Map.of(ChangeKind.CHANGED, 10), Map.of(ChangeKind.CHANGED, 18));
+
+		if (!DiffHighlights.build(new BuildDiff(box, List.of())).faces().isEmpty()) {
+			throw new AssertionError("Expected no shell for a diff without changes");
+		}
 	}
 }
