@@ -69,7 +69,7 @@ public final class ScrollAxisGizmo {
 	 * A chevron with its tip at {@code tip}, pointing {@code direction}, its arms spread across the axis the way the
 	 * player sees most of them.
 	 */
-	private static void chevron(Vec3 tip, Vec3 direction, Vec3 eye, double scale) {
+	static void chevron(Vec3 tip, Vec3 direction, Vec3 eye, double scale) {
 		Vec3 across = direction.cross(eye.subtract(tip));
 		if (across.lengthSqr() < 1.0e-6) {
 			// Looking straight down the axis, any way across it will do.

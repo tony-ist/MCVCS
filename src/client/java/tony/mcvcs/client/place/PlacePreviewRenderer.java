@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * one is drawn on top of everything: a copy being lined up behind a wall or inside a hillside still has to be found,
  * and its blocks are not really there to hide it.
  * <p>
- * While the scroll key is held, the axis the wheel moves the copy along is drawn too, see {@link ScrollAxisGizmo}.
+ * While the scroll key is held, the axis the wheel moves the copy along is drawn too, see {@link ScrollAxisGizmo};
+ * while sprint is held, the axis it turns the copy about, see {@link TurnAxisGizmo}.
  */
 public final class PlacePreviewRenderer {
 	/** Line color (ARGB) while the copy can be placed where it stands: the green of a preview. */
@@ -68,7 +69,10 @@ public final class PlacePreviewRenderer {
 		Gizmos.billboardText(label(preview, status, placeable), new Vec3(center.x, aabb.maxY + lift, center.z), style).setAlwaysOnTop();
 
 		ScrollAxis axis = PlacePreviewKeys.scrollAxis();
-		if (axis != null) {
+		if (PlacePreviewKeys.turnShown(Minecraft.getInstance())) {
+			// Sprint wins over the scroll key, the wheel turning the copy while both are held.
+			TurnAxisGizmo.draw(aabb, placeable ? COLOR : REFUSED_COLOR);
+		} else if (axis != null) {
 			// The face looked at is the one facing the player, which is the way the copy comes back towards them.
 			ScrollAxisGizmo.draw(aabb, axis.away().getOpposite(), placeable ? COLOR : REFUSED_COLOR);
 		}

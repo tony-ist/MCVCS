@@ -243,6 +243,11 @@ public final class PlacePreviewKeys {
 		return mirrorClick;
 	}
 
+	/** Whether sprint is held over a copy shown here with no screen open, so the axis it turns about is drawn. */
+	public static boolean turnShown(Minecraft client) {
+		return client.screen == null && turnHeld(client);
+	}
+
 	/** Whether sprint is held over a copy shown in the player's dimension, so the wheel turns it and a click mirrors it. */
 	private static boolean turnHeld(Minecraft client) {
 		PlacePreview preview = PreviewManager.place();

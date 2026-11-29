@@ -104,6 +104,20 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 			context.waitTicks(5);
 			screenshotLastFrame(context, "mcvcs-vcs-place-turned");
 
+			// Holding sprint shows the axis it turns about, with the arrow round it, seen from above and to the side.
+			teleport(singleplayer, viewpoint.offset(-3, 4, 0));
+			context.waitTicks(2);
+			lookAt(context, turned.min(), turned.max().above(3));
+			context.getInput().holdKey(options -> options.keySprint);
+			try {
+				context.waitTicks(5);
+				screenshotLastFrame(context, "mcvcs-vcs-place-turn-axis");
+			} finally {
+				context.getInput().releaseKey(options -> options.keySprint);
+			}
+			teleport(singleplayer, viewpoint);
+			context.waitTicks(2);
+
 			// Left-clicking its north side with sprint held mirrors it north to south; the box stays where it is.
 			Orientation mirrored = clockwise.then(Orientation.of(Mirror.LEFT_RIGHT));
 			lookAt(context, turned.min(), turned.max());
