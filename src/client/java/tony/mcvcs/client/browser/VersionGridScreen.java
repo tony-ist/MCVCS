@@ -3,7 +3,6 @@ package tony.mcvcs.client.browser;
 import java.util.List;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.LoadingDotsText;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,15 +20,14 @@ import tony.mcvcs.network.BuildSummary;
 
 /**
  * A window over the builds overlay with a grid of one build's versions, newest first, each showing its turning
- * preview, its number and its tags, the newest marked {@code Latest}. Unless {@link #downloadsEveryPreview()}, a
- * version bigger than {@link ClientConfig.Settings#autoDownloadLimit} shows a placeholder and, while hovered, a
- * {@code Download} button for its preview. Escape or a click outside the window goes back to the overlay; the overlay's key closes both.
+ * preview, its number and its tags, the newest marked {@code Latest}. Every version's preview is downloaded as the
+ * window opens, however big, past {@link ClientConfig.Settings#autoDownloadLimit}: in a window about picking one
+ * version, every version should show. Escape or a click outside the window goes back to the overlay; the overlay's key
+ * closes both.
  * Subclasses draw the header above the grid, put their widgets in the footer below it and say what a click on a
  * version does.
  */
 abstract class VersionGridScreen extends Screen {
-	/** Label of the button a hovered version shows while its preview waits to be downloaded. */
-	public static final String DOWNLOAD = "Show preview";
 	/** What marks the newest version. */
 	public static final String LATEST = "Latest";
 
@@ -59,9 +57,6 @@ abstract class VersionGridScreen extends Screen {
 	protected final BuildSummary build;
 	/** The build's versions, newest first. */
 	protected final List<BuildSummary.Version> versions;
-	private final Button download = Button.builder(Component.literal(DOWNLOAD), button -> downloadHovered()).build();
-	/** The version the download button is on, or null while it is hidden. */
-	private BuildSummary.@Nullable Version downloadFor;
 	private double scroll;
 
 	protected VersionGridScreen(Component title, BuildBrowserScreen parent, BuildSummary build) {
@@ -99,14 +94,6 @@ abstract class VersionGridScreen extends Screen {
 		return null;
 	}
 
-	/**
-	 * Whether every version's preview is downloaded as the window opens, whatever its size, rather than only those within
-	 * {@link ClientConfig.Settings#autoDownloadLimit}: in a window about picking one version, every version should show.
-	 */
-	protected boolean downloadsEveryPreview() {
-		return false;
-	}
-
 	/** How wide the window has to be at least, beyond what its grid needs. */
 	protected int minWidth() {
 		return Math.max(MIN_WIDTH, font.width(title) + 2 * GAP);
@@ -117,15 +104,9 @@ abstract class VersionGridScreen extends Screen {
 		// The overlay is drawn behind the window, so it has to be laid out for the screen as it is now.
 		parent.resize(width, height);
 		for (BuildSummary.Version version : versions) {
-			if (downloadsEveryPreview() || BuildBrowser.downloadsByItself(version)) {
-				BuildBrowser.download(build, version);
-			}
+			BuildBrowser.download(build, version);
 		}
 		initFooter(layout());
-		// Drawn by the grid, over its cell.
-		addWidget(download);
-		download.visible = false;
-		downloadFor = null;
 		scroll = Mth.clamp(scroll, 0.0, maxScroll());
 	}
 
@@ -151,7 +132,7 @@ abstract class VersionGridScreen extends Screen {
 		graphics.outline(layout.left() - 1, layout.top() - 1, layout.width() + 2, layout.height() + 2, PANEL_BORDER);
 		extractHeader(graphics, layout, layout.top());
 
-		BuildSummary.Version hovered = updateDownload(mouseX, mouseY);
+		BuildSummary.Version hovered = at(mouseX, mouseY);
 		float yaw = BuildBrowserScreen.yaw();
 		graphics.enableScissor(layout.left(), layout.gridTop(), layout.right(), layout.gridBottom());
 		for (int i = 0; i < versions.size(); i++) {
@@ -163,12 +144,9 @@ abstract class VersionGridScreen extends Screen {
 			BuildSummary.Version version = versions.get(i);
 			cell(graphics, version, x, y, layout.cell(), version == hovered, yaw);
 		}
-		if (download.visible) {
-			download.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		}
 		graphics.disableScissor();
 
-		if (hovered != null && !(download.visible && download.isMouseOver(mouseX, mouseY))) {
+		if (hovered != null) {
 			graphics.setComponentTooltipForNextFrame(font, List.of(tooltip(hovered)), mouseX, mouseY);
 		}
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -204,8 +182,9 @@ abstract class VersionGridScreen extends Screen {
 		int centerX = x + size / 2;
 		int centerY = y + size / 2;
 		Thumbnail thumbnail = BuildBrowser.thumbnail(build, version);
+		// Asked for as the window opened, so only missing for a moment if the previews were just dropped.
 		if (thumbnail == null) {
-			wrapped(graphics, "Large build (" + String.format("%,d", version.extent().volume()) + " blocks)", x, y, size, GREY);
+			loading(graphics, centerX, centerY, "Loading");
 			return;
 		}
 		switch (thumbnail.state()) {
@@ -246,34 +225,8 @@ abstract class VersionGridScreen extends Screen {
 		return font.plainSubstrByWidth(text, Math.max(0, width - font.width("..."))) + "...";
 	}
 
-	/**
-	 * Puts the download button at the bottom of the preview of the version under {@code (x, y)} if its preview has
-	 * not been asked for, or hides it, and says which version is under {@code (x, y)}.
-	 */
-	private BuildSummary.@Nullable Version updateDownload(double x, double y) {
-		BuildSummary.Version version = at(x, y);
-		ScreenRectangle cell = version == null ? null : cellOf(version.version());
-		if (version == null || cell == null || BuildBrowser.thumbnail(build, version) != null) {
-			download.visible = false;
-			downloadFor = null;
-			return version;
-		}
-		downloadFor = version;
-		download.visible = true;
-		int buttonWidth = Math.min(font.width(DOWNLOAD) + 16, cell.width() - 4);
-		download.setRectangle(buttonWidth, 20, cell.left() + (cell.width() - buttonWidth) / 2, cell.top() + cell.width() - 24);
-		return version;
-	}
-
-	private void downloadHovered() {
-		if (downloadFor != null) {
-			BuildBrowser.download(build, downloadFor);
-		}
-	}
-
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		updateDownload(event.x(), event.y());
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
 		}

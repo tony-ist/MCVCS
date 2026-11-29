@@ -74,7 +74,7 @@ public final class UnplaceScreen extends Screen {
 	private boolean dragging;
 
 	public UnplaceScreen(BuildBrowserScreen parent, ClientPlacement placement) {
-		super(Component.literal("Remove " + placement.label() + " from the world?"));
+		super(Component.literal("Remove this copy " + placement.label() + " from the world?"));
 		this.parent = parent;
 		this.placement = placement;
 	}
@@ -192,7 +192,7 @@ public final class UnplaceScreen extends Screen {
 	/** The question, what stays, and the unsaved changes that would be lost if there are any, wrapped to {@code width}. */
 	private List<Line> lines(int width) {
 		List<Line> lines = new ArrayList<>();
-		Component question = Component.literal("Remove ")
+		Component question = Component.literal("Remove this copy ")
 			.append(Component.literal(placement.label()).withStyle(ChatFormatting.YELLOW))
 			.append(" from the world?");
 		font.split(question, width).forEach(line -> lines.add(new Line(line, WHITE)));

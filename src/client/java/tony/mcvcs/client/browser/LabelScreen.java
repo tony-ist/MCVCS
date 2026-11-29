@@ -81,11 +81,6 @@ public final class LabelScreen extends VersionGridScreen {
 		}
 	}
 
-	@Override
-	protected boolean downloadsEveryPreview() {
-		return true;
-	}
-
 	/** The version that has {@code tag}, unless it was removed; null if none has. */
 	private BuildSummary.@Nullable Version versionOf(String tag) {
 		if (removed.contains(tag)) {

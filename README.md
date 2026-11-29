@@ -149,7 +149,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
 | --- | --- |
 | `rotationSpeed` | How fast the previews in the builds overlay turn, in degrees per second. 0 to 720, 36 by default, which is one turn every 10 seconds; 0 holds them still. |
 | `cellSize` | Width and height of each preview in the builds overlay, in GUI pixels. 48 to 512, 96 by default. |
-| `autoDownloadLimit` | The biggest build, in blocks of its box, whose preview the builds overlay downloads by itself. Bigger builds wait for a click. The **Labels** and **Load** windows show every version anyway. 1,000,000 by default; 0 makes every build wait. |
+| `autoDownloadLimit` | The biggest build, in blocks of its box, whose preview the builds overlay downloads by itself. Bigger builds wait for a click. The **Labels**, **Load** and **Place** windows show every version anyway. 1,000,000 by default; 0 makes every build wait. |
 | `showLabels` | Whether builds near you have their names floating above them. `true` by default. |
 | `showSelectionBox` | Whether the selected build is outlined. `true` by default. The green outline of a previewed version shows either way. |
 | `changesOpacity` | How solid the highlighted changes look, in percent. 10 to 100, 75 by default. |
@@ -228,6 +228,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Confirm you want to resize when there are uncommited changes
 - Copy/move MCVCS config to the mod settings, not only usable from mod menu
+- Sorting options for builds: name, modified, created
 
 ### Nice to have
 

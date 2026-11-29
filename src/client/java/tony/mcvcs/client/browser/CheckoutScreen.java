@@ -75,11 +75,6 @@ public final class CheckoutScreen extends VersionGridScreen {
 	}
 
 	@Override
-	protected boolean downloadsEveryPreview() {
-		return true;
-	}
-
-	@Override
 	protected int minWidth() {
 		// Room for the checkbox and Show modified blocks side by side, and for the heading on one line if the screen allows.
 		int footer = Checkbox.getBoxSize(font) + 4 + font.width(OVERRIDE) + 3 * PADDING + font.width(SHOW_MODIFIED) + BUTTON_PADDING;
