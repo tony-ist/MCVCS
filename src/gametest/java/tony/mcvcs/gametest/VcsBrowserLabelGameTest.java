@@ -134,10 +134,17 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 		clickCentre(context, cell);
 	}
 
-	/** Waits until the list holds exactly {@code tags} on version {@code version} of the tower. */
+	/**
+	 * Waits until the list holds exactly {@code tags} on version {@code version} of the tower, the list staying on screen
+	 * meanwhile rather than flashing "Loading".
+	 */
 	private static void waitForTags(ClientGameTestContext context, int version, String... tags) {
-		context.waitFor(client -> BuildBrowser.listState() == BuildBrowser.ListState.LOADED
-			&& summary(TOWER).versions().stream().anyMatch(found -> found.version() == version && found.tags().equals(List.of(tags))));
+		context.waitFor(client -> {
+			if (BuildBrowser.listState() != BuildBrowser.ListState.LOADED) {
+				throw new AssertionError("Expected the list to stay on screen while it is asked for again, but it is " + BuildBrowser.listState());
+			}
+			return summary(TOWER).versions().stream().anyMatch(found -> found.version() == version && found.tags().equals(List.of(tags)));
+		});
 	}
 
 	/** Waits until the label window shows exactly the labels {@code tags} under its grid. */

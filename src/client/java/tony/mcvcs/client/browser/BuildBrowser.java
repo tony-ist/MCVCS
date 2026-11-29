@@ -107,7 +107,12 @@ public final class BuildBrowser {
 		ClientPlacements.onUpdate(() -> {
 			if (refreshOnSync) {
 				refreshOnSync = false;
+				// The list shown stays until the new one arrives, so the overlay and its windows do not flash "Loading".
+				ListState shown = listState;
 				refresh();
+				if (shown == ListState.LOADED) {
+					listState = ListState.LOADED;
+				}
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ThumbnailFailedPayload.TYPE, (payload, context) -> {
@@ -155,7 +160,8 @@ public final class BuildBrowser {
 	 * Asks the server for the builds again once it next sends the placements, which it does after a command changes a
 	 * build, for a command sent just before. Asking straight away could be answered before the command has run: the
 	 * server takes commands and the overlay's requests from separate queues. A command that fails and changes nothing
-	 * may send nothing, and then the list stays as it is, which is still right.
+	 * may send nothing, and then the list stays as it is, which is still right. A list already shown stays
+	 * {@link ListState#LOADED} meanwhile, so the overlay keeps it on screen until the new one replaces it.
 	 */
 	public static void refreshAfterCommand() {
 		refreshOnSync = true;
