@@ -224,6 +224,8 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
+- Categories for builds like folders. Maybe group by player too
+- Add "versions" to three dots menu on the build card
 - Better changes: maybe not calculate diffs on every overlay load and be able to diff between versions
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Sorting options for builds: name, modified, created
