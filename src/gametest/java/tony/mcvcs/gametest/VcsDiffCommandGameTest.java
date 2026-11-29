@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.client.diff.ClientDiff;
+import tony.mcvcs.client.diff.DiffHighlightRenderer;
 import tony.mcvcs.client.diff.DiffHighlights;
 import tony.mcvcs.client.diff.DiffManager;
 import tony.mcvcs.diff.BlockChange;
@@ -160,7 +161,7 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		runCommand(context, "vcs changes");
 		context.waitFor(client -> {
 			ClientDiff diff = DiffManager.active();
-			return diff != null && diff.name().startsWith(BUILD_NAME + "-shell");
+			return diff != null && diff.name().startsWith(BUILD_NAME + "-shell") && DiffHighlightRenderer.drawn();
 		});
 		lookAt(context, min, max);
 		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
@@ -182,7 +183,7 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 	private static ClientDiff waitForDiff(ClientGameTestContext context, int version) {
 		context.waitFor(client -> {
 			ClientDiff diff = DiffManager.active();
-			return diff != null && diff.version() == version;
+			return diff != null && diff.version() == version && DiffHighlightRenderer.drawn();
 		});
 		return context.computeOnClient(client -> DiffManager.active());
 	}

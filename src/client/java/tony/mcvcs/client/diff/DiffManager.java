@@ -2,10 +2,13 @@ package tony.mcvcs.client.diff;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.diff.BlockChange;
@@ -17,16 +20,24 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Client side of the diff protocol. Holds the diff the server last sent so {@link DiffHighlightRenderer} can draw
- * it. Nothing in the world or its rendering is touched; the highlights are gizmos emitted each frame.
+ * it. Nothing in the world or its rendering is touched.
  * <p>
- * Packets and events are handled on the client thread; the render thread only ever reads the immutable
- * {@link ClientDiff} published through {@link #active}.
+ * Packets and events are handled on the client thread, which is the render thread; a diff's shell is built on a
+ * worker thread and the diff published through {@link #active} only once it is done.
  */
 public final class DiffManager {
 	/** The diff currently highlighted, or null for none. */
 	private static volatile @Nullable ClientDiff active;
 	/** The diff whose slices are still arriving; null between diffs. */
 	private static @Nullable Pending pending;
+	/** Bumped by every new diff and every clear, so the shell of a diff no longer wanted is never made active. */
+	private static int generation;
+	/** Builds shells and packs meshes one at a time, away from the client thread. */
+	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
+		Thread thread = new Thread(runnable, "MCVCS changes builder");
+		thread.setDaemon(true);
+		return thread;
+	});
 
 	private DiffManager() {
 	}
@@ -45,11 +56,21 @@ public final class DiffManager {
 		return active;
 	}
 
+	/**
+	 * Runs the work too slow for the client thread one job at a time: building the shell of a diff that arrived and
+	 * packing it for the GPU, see {@link DiffHighlightRenderer}.
+	 */
+	static void work(Runnable job) {
+		WORKER.execute(job);
+	}
+
 	private static void begin(DiffBeginPayload payload) {
+		// Whatever diff was still being built is replaced by this one.
+		generation++;
 		Pending target = new Pending(payload);
 		if (target.complete()) {
 			pending = null;
-			active = target.build();
+			publish(target);
 		} else {
 			pending = target;
 		}
@@ -72,11 +93,36 @@ public final class DiffManager {
 
 		if (target.complete()) {
 			pending = null;
-			active = target.build();
+			publish(target);
 		}
 	}
 
+	/**
+	 * Builds the shell of {@code target} on {@link #WORKER}, as for a big diff it takes a while, and makes it the
+	 * active diff once it is done, unless another diff or a clear came in meanwhile. The diff highlighted until then
+	 * stays highlighted.
+	 */
+	private static void publish(Pending target) {
+		int started = generation;
+		Minecraft client = Minecraft.getInstance();
+		work(() -> {
+			ClientDiff diff;
+			try {
+				diff = target.build();
+			} catch (RuntimeException e) {
+				MCVCS.LOGGER.error("Failed to highlight the diff of '{}' v{}", target.begin.name(), target.begin.version(), e);
+				return;
+			}
+			client.execute(() -> {
+				if (generation == started) {
+					active = diff;
+				}
+			});
+		});
+	}
+
 	private static void clear() {
+		generation++;
 		pending = null;
 		active = null;
 	}
