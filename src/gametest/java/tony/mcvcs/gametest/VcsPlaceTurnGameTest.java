@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.Build;
@@ -36,6 +37,7 @@ import tony.mcvcs.build.Orientation;
 import tony.mcvcs.build.Schematic;
 import tony.mcvcs.client.place.PlacePreviewBlocks;
 import tony.mcvcs.client.place.PlacePreviewKeys;
+import tony.mcvcs.client.place.PlacePreviewMotion;
 import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 import tony.mcvcs.diff.BuildDiff;
@@ -97,9 +99,31 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 			assertShowing(context, turned, clockwise);
 			sprintScroll(context, -1.0);
 			assertShowing(context, shown, Orientation.NONE);
-			sprintScroll(context, 1.0);
+			context.waitFor(client -> PlacePreviewBlocks.drawn());
+			assertSettled(context);
+
+			// It turns there rather than jumping: right after the notch it is still drawn facing the old way, a quarter
+			// turn back, and a moment later the new way.
+			context.getInput().holdKey(options -> options.keySprint);
+			try {
+				context.waitTicks(1);
+				PlacePreviewMotion.Pose pose = context.computeOnClient(client -> {
+					PlacePreviewKeys.scrolled(client, 1.0);
+					return PlacePreviewMotion.pose(PreviewManager.place());
+				});
+				if (Math.abs(pose.yaw() - Math.PI / 2.0) > 0.01 || pose.mirrored()) {
+					throw new AssertionError("Expected the copy drawn a quarter turn back right after turning, but it is drawn " + pose);
+				}
+				// Its blocks stay drawn while they are meshed the new way: the mesh it had is drawn turned meanwhile.
+				if (!context.computeOnClient(client -> PlacePreviewBlocks.visible())) {
+					throw new AssertionError("Expected the copy's blocks to stay drawn right after turning");
+				}
+			} finally {
+				context.getInput().releaseKey(options -> options.keySprint);
+			}
 			assertShowing(context, turned, clockwise);
 			context.waitFor(client -> PlacePreviewBlocks.drawn());
+			assertSettled(context);
 			context.runOnClient(client -> client.gui.getChat().clearMessages(false));
 			context.waitTicks(5);
 			screenshotLastFrame(context, "mcvcs-vcs-place-turned");
@@ -120,10 +144,25 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 
 			// Left-clicking its north side with sprint held mirrors it north to south; the box stays where it is.
 			Orientation mirrored = clockwise.then(Orientation.of(Mirror.LEFT_RIGHT));
+			// It flips over rather than jumping: right after the click it is still drawn the old way, stretched by -1
+			// north to south, and a moment later the new way.
 			lookAt(context, turned.min(), turned.max());
-			sprintClick(context);
+			context.getInput().holdKey(options -> options.keySprint);
+			try {
+				context.waitTicks(1);
+				PlacePreviewMotion.Pose pose = context.computeOnClient(client -> {
+					PlacePreviewKeys.clicked(client);
+					return PlacePreviewMotion.pose(PreviewManager.place());
+				});
+				if (pose.stretchZ() > -0.99 || pose.stretchX() != 1.0 || pose.yaw() != 0.0) {
+					throw new AssertionError("Expected the copy drawn flipped back north to south right after mirroring, but it is drawn " + pose);
+				}
+			} finally {
+				context.getInput().releaseKey(options -> options.keySprint);
+			}
 			assertShowing(context, turned, mirrored);
 			context.waitFor(client -> PlacePreviewBlocks.drawn());
+			assertSettled(context);
 			context.waitTicks(5);
 			screenshotLastFrame(context, "mcvcs-vcs-place-mirrored");
 
@@ -238,6 +277,15 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 			context.getInput().scroll(amount);
 		} finally {
 			context.getInput().releaseKey(options -> options.keySprint);
+		}
+	}
+
+	/** Waits a moment, then checks the copy is drawn the way it now faces, done turning or flipping. */
+	private static void assertSettled(ClientGameTestContext context) {
+		context.waitTicks(10);
+		PlacePreviewMotion.Pose pose = context.computeOnClient(client -> PlacePreviewMotion.pose(PreviewManager.place()));
+		if (pose.turning() || !pose.offset().equals(Vec3.ZERO)) {
+			throw new AssertionError("Expected the copy to be done turning, but it is still drawn " + pose);
 		}
 	}
 

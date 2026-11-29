@@ -109,7 +109,7 @@ public final class PlacePreviewStatus {
 	public static void refresh(Minecraft client) {
 		PlacePreview preview = PreviewManager.place();
 		ClientLevel level = client.level;
-		if (preview == null || level == null || !preview.blocks().dimension().equals(level.dimension())) {
+		if (preview == null || level == null || !preview.dimension().equals(level.dimension())) {
 			status = null;
 			return;
 		}

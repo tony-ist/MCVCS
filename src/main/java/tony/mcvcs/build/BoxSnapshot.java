@@ -115,20 +115,43 @@ public record BoxSnapshot(BuildBox box, BlockState[] blocks, Int2ObjectMap<Compo
 			return this;
 		}
 
-		// A turned block lands where its turned position is, measured from the corner the turned box starts at.
-		BlockPos shift = target.min().subtract(turned.min());
+		// Turning and mirroring are linear, so where a block lands is worked out from where the X and Z steps go, with
+		// no position made per block: a copy can be millions of blocks, and this runs whenever one is turned.
+		BlockPos stepX = orientation.apply(new BlockPos(1, 0, 0));
+		BlockPos stepZ = orientation.apply(new BlockPos(0, 0, 1));
+		int sizeX = box.sizeX();
+		int sizeY = box.sizeY();
+		int sizeZ = box.sizeZ();
+		int turnedSizeZ = turned.sizeZ();
 		BlockState[] turnedBlocks = new BlockState[blocks.length];
-		Int2ObjectMap<CompoundTag> turnedEntities = new Int2ObjectOpenHashMap<>();
-		// Turning a state means looking up its neighbours in the block's state table, and a build has few kinds of block.
+		// Turning a state means looking up its neighbours in the block's state table, and a build has few kinds of block;
+		// runs of the same block are common enough to skip even the map for.
 		Reference2ObjectOpenHashMap<BlockState, BlockState> states = new Reference2ObjectOpenHashMap<>();
-		for (int index = 0; index < blocks.length; index++) {
-			BlockPos pos = orientation.apply(box.pos(index).subtract(box.min())).offset(shift);
-			int turnedIndex = target.index(pos.getX(), pos.getY(), pos.getZ());
-			turnedBlocks[turnedIndex] = states.computeIfAbsent(blocks[index], (BlockState state) -> orientation.apply(state));
-			CompoundTag data = blockEntities.get(index);
-			if (data != null) {
-				turnedEntities.put(turnedIndex, data);
+		BlockState last = null;
+		BlockState lastTurned = null;
+		int index = 0;
+		for (int x = 0; x < sizeX; x++) {
+			for (int y = 0; y < sizeY; y++) {
+				for (int z = 0; z < sizeZ; z++, index++) {
+					// Measured from the corner the turned box starts at, which is where the target box starts.
+					int tx = stepX.getX() * x + stepZ.getX() * z - turned.min().getX();
+					int tz = stepX.getZ() * x + stepZ.getZ() * z - turned.min().getZ();
+					BlockState state = blocks[index];
+					if (state != last) {
+						last = state;
+						lastTurned = states.computeIfAbsent(state, (BlockState s) -> orientation.apply(s));
+					}
+					turnedBlocks[(tx * sizeY + y) * turnedSizeZ + tz] = lastTurned;
+				}
 			}
+		}
+
+		// Block entities are few, so each is placed the slow way.
+		BlockPos shift = target.min().subtract(turned.min());
+		Int2ObjectMap<CompoundTag> turnedEntities = new Int2ObjectOpenHashMap<>();
+		for (Int2ObjectMap.Entry<CompoundTag> entry : blockEntities.int2ObjectEntrySet()) {
+			BlockPos pos = orientation.apply(box.pos(entry.getIntKey()).subtract(box.min())).offset(shift);
+			turnedEntities.put(target.index(pos.getX(), pos.getY(), pos.getZ()), entry.getValue());
 		}
 		return new BoxSnapshot(target, turnedBlocks, turnedEntities);
 	}

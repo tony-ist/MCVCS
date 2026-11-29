@@ -257,7 +257,7 @@ public final class PlacePreviewKeys {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
 		return client.options.keySprint.isDown() && preview != null && player != null
-			&& preview.blocks().dimension().equals(player.level().dimension());
+			&& preview.dimension().equals(player.level().dimension());
 	}
 
 	/**
@@ -278,9 +278,12 @@ public final class PlacePreviewKeys {
 
 		Orientation orientation = preview.orientation().then(step);
 		BuildBox box = PreviewManager.turnPlace(orientation);
-		if (box == null) {
+		PlacePreview turned = PreviewManager.place();
+		if (box == null || turned == null) {
 			return;
 		}
+		// Drawn turning or flipping there rather than jumping, see PlacePreviewMotion.
+		PlacePreviewMotion.turned(preview, turned, step);
 		ClientPlayNetworking.send(new PlacePreviewTurnPayload(box.min(), orientation));
 		PlacePreviewStatus.refresh(client);
 		announce(client);
@@ -296,7 +299,7 @@ public final class PlacePreviewKeys {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
 		return client.screen == null && SCROLL.isDown() && preview != null && player != null
-			&& preview.blocks().dimension().equals(player.level().dimension());
+			&& preview.dimension().equals(player.level().dimension());
 	}
 
 	/** The axis kept since {@link #SCROLL} was pressed, picked now if none is yet; null when the key is not held. */
@@ -378,7 +381,7 @@ public final class PlacePreviewKeys {
 	private static @Nullable Direction facing(Minecraft client, Direction[] faces) {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
-		if (preview == null || player == null || !preview.blocks().dimension().equals(player.level().dimension())) {
+		if (preview == null || player == null || !preview.dimension().equals(player.level().dimension())) {
 			return null;
 		}
 
@@ -445,7 +448,7 @@ public final class PlacePreviewKeys {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
 		// A copy left standing in another dimension is neither seen nor moved from here.
-		if (preview == null || player == null || !preview.blocks().dimension().equals(player.level().dimension())) {
+		if (preview == null || player == null || !preview.dimension().equals(player.level().dimension())) {
 			return false;
 		}
 

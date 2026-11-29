@@ -1,5 +1,8 @@
 package tony.mcvcs.build;
 
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
@@ -55,6 +58,16 @@ public final class PreviewGrid {
 	 * @throws IllegalArgumentException if the snapshot is not the size of {@code extent}
 	 */
 	public static BoxSnapshot sample(BoxSnapshot saved, BuildBox extent, int scale) {
+		return sample(saved, extent, scale, () -> false);
+	}
+
+	/**
+	 * {@link #sample(BoxSnapshot, BuildBox, int)}, given up as soon as {@code cancelled} says so, which it is asked
+	 * once for every slice of the grid across X.
+	 *
+	 * @throws CancellationException if it was given up
+	 */
+	public static BoxSnapshot sample(BoxSnapshot saved, BuildBox extent, int scale, BooleanSupplier cancelled) {
 		BuildBox region = saved.box();
 		if (region.sizeX() != extent.sizeX() || region.sizeY() != extent.sizeY() || region.sizeZ() != extent.sizeZ()) {
 			throw new IllegalArgumentException("Blocks are " + region.sizeX() + "x" + region.sizeY() + "x" + region.sizeZ()
@@ -66,6 +79,9 @@ public final class PreviewGrid {
 		BlockPos min = region.min();
 
 		for (int gx = 0; gx < grid.sizeX(); gx++) {
+			if (cancelled.getAsBoolean()) {
+				throw new CancellationException();
+			}
 			for (int gy = 0; gy < grid.sizeY(); gy++) {
 				for (int gz = 0; gz < grid.sizeZ(); gz++) {
 					BlockState chosen = Blocks.AIR.defaultBlockState();

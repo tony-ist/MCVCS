@@ -95,7 +95,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 	private static void waitForPlacing(ClientGameTestContext context, String label, int version) {
 		context.waitFor(client -> {
 			PlacePreview place = PreviewManager.place();
-			return place != null && place.blocks().name().equals(label) && place.blocks().version() == version;
+			return place != null && place.name().equals(label) && place.version() == version;
 		});
 	}
 

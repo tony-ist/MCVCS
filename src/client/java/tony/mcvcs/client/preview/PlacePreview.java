@@ -1,6 +1,8 @@
 package tony.mcvcs.client.preview;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import tony.mcvcs.build.BoxSnapshot;
@@ -11,45 +13,50 @@ import tony.mcvcs.build.Orientation;
  * The copy a {@code /vcs place} is about to put down, drawn where it would land and moved, turned and mirrored by
  * the player before {@code /vcs confirmPlace} makes it real.
  * <p>
- * Moving it is only a matter of laying the same {@link ClientPreview#blocks} over another box. Turning or mirroring it
- * lays the blocks the server sent, which are unturned, out anew, see {@link #turnedTo}. Immutable, like the preview it
- * holds, so the section compile threads can read it without locking.
+ * Moving or turning it only changes its box and the way it faces: the blocks stay as the server sent them, unturned,
+ * and are only laid out the way it faces when they are meshed, away from the client thread, see {@link #layout}. A
+ * copy can be millions of blocks, and turning it must not stall the game. Immutable, so other threads can read it
+ * without locking.
  *
- * @param blocks      what is drawn, and where it is drawn right now
+ * @param name        what the copy would be called
+ * @param version     the version it shows
+ * @param dimension   the dimension it stands in
+ * @param box         where it stands right now
  * @param force       whether the {@code /vcs place} was given {@code -f}, so blocks standing in the way do not refuse it
- * @param unturned    the blocks as the server sent them, in a box starting at {@code (0, 0, 0)}, which
- *                    {@link #blocks} are turned {@link #orientation} from
+ * @param unturned    the blocks as the server sent them, in a box starting at {@code (0, 0, 0)}; the same snapshot
+ *                    however the copy is moved or turned, so it tells one copy from another
  * @param orientation which way the copy faces now, against the way the build was saved
  */
-public record PlacePreview(ClientPreview blocks, boolean force, BoxSnapshot unturned, Orientation orientation) {
+public record PlacePreview(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean force,
+						   BoxSnapshot unturned, Orientation orientation) {
 	/** A copy as it first arrives, facing the way the build was saved. */
 	public PlacePreview(ClientPreview blocks, boolean force) {
-		this(blocks, force, new BoxSnapshot(blocks.box().relativeTo(blocks.box().min()), blocks.blocks(), Int2ObjectMaps.emptyMap()), Orientation.NONE);
-	}
-
-	/** Where the copy stands right now. */
-	public BuildBox box() {
-		return blocks.box();
+		this(blocks.name(), blocks.version(), blocks.dimension(), blocks.box(), force,
+			new BoxSnapshot(blocks.box().relativeTo(blocks.box().min()), blocks.blocks(), Int2ObjectMaps.emptyMap()), Orientation.NONE);
 	}
 
 	/** The same copy drawn with its minimum corner at {@code min} instead. */
 	public PlacePreview movedTo(BlockPos min) {
-		BuildBox moved = sized(blocks.box(), min);
-		return new PlacePreview(new ClientPreview(blocks.name(), blocks.version(), blocks.dimension(), moved, blocks.blocks()), force, unturned, orientation);
+		return new PlacePreview(name, version, dimension, sized(box, min), force, unturned, orientation);
 	}
 
 	/**
 	 * The same copy facing {@code orientation} instead. It turns about its middle, so it stays where it is as nearly as
 	 * whole blocks allow: a box that is not square grows along one side and shrinks along the other, half each way, and
-	 * turning it back puts it exactly where it was.
+	 * turning it back puts it exactly where it was. Only the box is worked out; no block is touched.
 	 */
 	public PlacePreview turnedTo(Orientation orientation) {
-		BuildBox box = blocks.box();
 		BuildBox turned = orientation.apply(unturned.box());
 		BlockPos min = box.min().offset(shift(box.sizeX(), turned.sizeX()), 0, shift(box.sizeZ(), turned.sizeZ()));
-		BuildBox target = sized(turned, min);
-		ClientPreview drawn = new ClientPreview(blocks.name(), blocks.version(), blocks.dimension(), target, unturned.oriented(orientation, target).blocks());
-		return new PlacePreview(drawn, force, unturned, orientation);
+		return new PlacePreview(name, version, dimension, sized(turned, min), force, unturned, orientation);
+	}
+
+	/**
+	 * The blocks laid out the way the copy faces, in a box from {@code (0, 0, 0)} the size of {@link #box}. Reads every
+	 * block of the copy, so it is for the mesher's thread, not the client's.
+	 */
+	public BoxSnapshot layout() {
+		return unturned.oriented(orientation, sized(orientation.apply(unturned.box()), BlockPos.ZERO));
 	}
 
 	/**

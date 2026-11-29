@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -68,6 +70,8 @@ public final class ThumbnailMesher {
 	 * than let one cell take the memory of hundreds.
 	 */
 	public static final int MAX_VERTICES = 4 * 1024 * 1024;
+	/** How many blocks are meshed between asking whether a mesh that can be given up still is wanted. */
+	private static final int CANCEL_CHECK = 1 << 16;
 
 	/** A version with more geometry than {@link #MAX_VERTICES}. */
 	public static final class TooDetailedException extends RuntimeException {
@@ -148,10 +152,25 @@ public final class ThumbnailMesher {
 	 * @throws TooDetailedException if the mesh would have more than {@link #MAX_VERTICES} vertices
 	 */
 	public static Result meshSeeThrough(BuildBox extent, BlockState[] blocks, Context context) {
-		return mesh(extent, blocks, null, context, true);
+		return meshSeeThrough(extent, blocks, context, () -> false);
+	}
+
+	/**
+	 * {@link #meshSeeThrough(BuildBox, BlockState[], Context)}, given up as soon as {@code cancelled} says so, which
+	 * it is asked every {@link #CANCEL_CHECK} blocks.
+	 *
+	 * @throws CancellationException if it was given up
+	 */
+	public static Result meshSeeThrough(BuildBox extent, BlockState[] blocks, Context context, BooleanSupplier cancelled) {
+		return mesh(extent, blocks, null, context, true, cancelled);
 	}
 
 	private static Result mesh(BuildBox extent, BlockState[] blocks, byte @Nullable [] marks, Context context, boolean seeThrough) {
+		return mesh(extent, blocks, marks, context, seeThrough, () -> false);
+	}
+
+	private static Result mesh(BuildBox extent, BlockState[] blocks, byte @Nullable [] marks, Context context, boolean seeThrough,
+							   BooleanSupplier cancelled) {
 		VersionBlocks level = new VersionBlocks(extent, blocks, context.lighting(), context.biome());
 		ModelBlockRenderer renderer = new ModelBlockRenderer(context.ambientOcclusion(), true, context.colors());
 		Map<ChunkSectionLayer, ByteBufferBuilder> buffers = new EnumMap<>(ChunkSectionLayer.class);
@@ -177,6 +196,9 @@ public final class ThumbnailMesher {
 			BlockPos min = extent.min();
 			BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 			for (int index = 0; index < blocks.length; index++) {
+				if (index % CANCEL_CHECK == 0 && cancelled.getAsBoolean()) {
+					throw new CancellationException();
+				}
 				BlockState state = blocks[index];
 				if (state.isAir() || state.getRenderShape() != RenderShape.MODEL) {
 					continue;
