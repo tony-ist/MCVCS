@@ -132,7 +132,9 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
   "cellSize": 96,
   "autoDownloadLimit": 1000000,
   "showLabels": true,
-  "showSelectionBox": true
+  "showSelectionBox": true,
+  "changesOpacity": 75,
+  "changesOnTop": false
 }
 ```
 
@@ -143,6 +145,8 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
 | `autoDownloadLimit` | The biggest build, in blocks of its box, whose preview the builds overlay downloads by itself. Bigger builds wait for a click. 1,000,000 by default; 0 makes every build wait. |
 | `showLabels` | Whether builds near you have their names floating above them. `true` by default. |
 | `showSelectionBox` | Whether the selected build is outlined. `true` by default. The green outline of a previewed version shows either way. |
+| `changesOpacity` | How solid the highlighted changes look, in percent. 10 to 100, 75 by default. |
+| `changesOnTop` | Whether highlighted changes show through the blocks in front of them. `false` by default. |
 
 The file is read again every time you join a world or server, so an edit takes hold without restarting the game. A file that cannot be read is logged and ignored, leaving the settings as they were. A file missing some of these settings, or holding ones older versions of the mod wrote, is written out again with exactly these settings, keeping the values it gave.
 

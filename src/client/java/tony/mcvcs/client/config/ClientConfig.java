@@ -32,7 +32,9 @@ import tony.mcvcs.MCVCS;
  *   "cellSize": 96,
  *   "autoDownloadLimit": 1000000,
  *   "showLabels": true,
- *   "showSelectionBox": true
+ *   "showSelectionBox": true,
+ *   "changesOpacity": 75,
+ *   "changesOnTop": false
  * }
  * </pre>
  * The settings can be changed in game on {@link ClientConfigScreen}, which Mod Menu opens with its Config button.
@@ -54,6 +56,10 @@ public final class ClientConfig {
 	public static final int MAX_CELL_SIZE = 512;
 	/** Biggest build, in blocks of its box, whose preview is downloaded as soon as the overlay opens, unless the config says otherwise. */
 	public static final int DEFAULT_AUTO_DOWNLOAD_LIMIT = 1_000_000;
+	/** How opaque the highlighted changes are, in percent, unless the config says otherwise. */
+	public static final int DEFAULT_CHANGES_OPACITY = 75;
+	/** Faintest the highlighted changes may be; any fainter and they are lost. */
+	public static final int MIN_CHANGES_OPACITY = 10;
 	/** Where the settings live, {@code config/mcvcs.json} in the game directory. */
 	public static final String FILE = "mcvcs.json";
 
@@ -70,21 +76,26 @@ public final class ClientConfig {
 	 * @param showSelectionBox  whether the selected placement is outlined, see
 	 *                          {@link tony.mcvcs.client.selection.SelectionBoxRenderer}; a version previewed there is
 	 *                          outlined either way
+	 * @param changesOpacity    how opaque the highlighted changes are, in percent, see
+	 *                          {@link tony.mcvcs.client.diff.DiffHighlightRenderer}
+	 * @param changesOnTop      whether the highlighted changes show through the blocks in front of them
 	 */
-	public record Settings(double rotationSpeed, int cellSize, int autoDownloadLimit, boolean showLabels, boolean showSelectionBox) {
-		public static final Settings DEFAULT = new Settings(DEFAULT_ROTATION_SPEED, DEFAULT_CELL_SIZE, DEFAULT_AUTO_DOWNLOAD_LIMIT, true, true);
+	public record Settings(double rotationSpeed, int cellSize, int autoDownloadLimit, boolean showLabels, boolean showSelectionBox, int changesOpacity, boolean changesOnTop) {
+		public static final Settings DEFAULT = new Settings(DEFAULT_ROTATION_SPEED, DEFAULT_CELL_SIZE, DEFAULT_AUTO_DOWNLOAD_LIMIT, true, true, DEFAULT_CHANGES_OPACITY, false);
 		/** Reading only: a missing setting falls back to its default, so a file need only name what it changes. */
 		public static final Codec<Settings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.doubleRange(0.0, MAX_ROTATION_SPEED).optionalFieldOf("rotationSpeed", DEFAULT_ROTATION_SPEED).forGetter(Settings::rotationSpeed),
 			Codec.intRange(MIN_CELL_SIZE, MAX_CELL_SIZE).optionalFieldOf("cellSize", DEFAULT_CELL_SIZE).forGetter(Settings::cellSize),
 			Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("autoDownloadLimit", DEFAULT_AUTO_DOWNLOAD_LIMIT).forGetter(Settings::autoDownloadLimit),
 			Codec.BOOL.optionalFieldOf("showLabels", true).forGetter(Settings::showLabels),
-			Codec.BOOL.optionalFieldOf("showSelectionBox", true).forGetter(Settings::showSelectionBox)
+			Codec.BOOL.optionalFieldOf("showSelectionBox", true).forGetter(Settings::showSelectionBox),
+			Codec.intRange(MIN_CHANGES_OPACITY, 100).optionalFieldOf("changesOpacity", DEFAULT_CHANGES_OPACITY).forGetter(Settings::changesOpacity),
+			Codec.BOOL.optionalFieldOf("changesOnTop", false).forGetter(Settings::changesOnTop)
 		).apply(instance, Settings::new));
 
 		/** These settings, with the display of labels and of the selection box switched as given. */
 		public Settings withDisplay(boolean labels, boolean selectionBox) {
-			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox);
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox, changesOpacity, changesOnTop);
 		}
 
 		/**
@@ -99,6 +110,8 @@ public final class ClientConfig {
 			json.addProperty("autoDownloadLimit", autoDownloadLimit);
 			json.addProperty("showLabels", showLabels);
 			json.addProperty("showSelectionBox", showSelectionBox);
+			json.addProperty("changesOpacity", changesOpacity);
+			json.addProperty("changesOnTop", changesOnTop);
 			return json;
 		}
 	}

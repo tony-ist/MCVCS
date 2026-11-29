@@ -28,6 +28,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final ClientConfig.Settings initial;
 	private final OptionInstance<Boolean> showLabels;
 	private final OptionInstance<Boolean> showSelectionBox;
+	private final OptionInstance<Integer> changesOpacity;
+	private final OptionInstance<Boolean> changesOnTop;
 	private final OptionInstance<Integer> rotationSpeed;
 	private final OptionInstance<Integer> cellSize;
 	private final OptionInstance<Integer> autoDownloadLimit;
@@ -40,6 +42,13 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.show_labels.tooltip")), initial.showLabels());
 		showSelectionBox = OptionInstance.createBoolean("options.mcvcs.show_selection_box",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.show_selection_box.tooltip")), initial.showSelectionBox());
+		changesOpacity = new OptionInstance<>("options.mcvcs.changes_opacity",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.changes_opacity.tooltip")),
+			(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.mcvcs.changes_opacity.value", value)),
+			new OptionInstance.IntRange(ClientConfig.MIN_CHANGES_OPACITY, 100),
+			initial.changesOpacity(), value -> {});
+		changesOnTop = OptionInstance.createBoolean("options.mcvcs.changes_on_top",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.changes_on_top.tooltip")), initial.changesOnTop());
 		rotationSpeed = new OptionInstance<>("options.mcvcs.rotation_speed",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.rotation_speed.tooltip")),
 			(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.mcvcs.rotation_speed.value", value)),
@@ -63,7 +72,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			return;
 		}
 		list.addHeader(Component.translatable("options.mcvcs.world"));
-		list.addSmall(showLabels, showSelectionBox);
+		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop);
 		list.addHeader(Component.translatable("options.mcvcs.overlay"));
 		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit);
 	}
@@ -82,7 +91,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	public ClientConfig.Settings settings() {
 		// The slider shows whole degrees; one left where it started keeps the fraction the file may have given.
 		double speed = rotationSpeed.get() == Math.round(initial.rotationSpeed()) ? initial.rotationSpeed() : rotationSpeed.get();
-		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get());
+		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get());
 	}
 
 	/** Where the toggle for {@link ClientConfig.Settings#showLabels} is laid out now, for tests to click; null if nowhere. */
