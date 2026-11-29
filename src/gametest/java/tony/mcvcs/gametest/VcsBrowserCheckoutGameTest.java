@@ -45,10 +45,10 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 			setBlock(singleplayer, tower.min(), Blocks.EMERALD_BLOCK.defaultBlockState());
 
 			openCheckout(context);
-			context.waitFor(client -> ((CheckoutScreen) client.screen).modified() == 1);
+			context.waitFor(client -> ((CheckoutScreen) client.gui.screen()).modified() == 1);
 			waitForAllVersions(context, TOWER);
 			context.runOnClient(client -> {
-				CheckoutScreen screen = (CheckoutScreen) client.screen;
+				CheckoutScreen screen = (CheckoutScreen) client.gui.screen();
 				String title = screen.getTitle().getString();
 				if (!title.contains(TOWER) || !title.contains(Build.MAIN)) {
 					throw new AssertionError("Expected the checkout window to name " + TOWER + " and " + Build.MAIN + " but it says " + title);
@@ -68,7 +68,7 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 			// Picked, v1 still cannot be checked out over the changed block until the box is ticked.
 			clickVersion(context, 1);
 			context.runOnClient(client -> {
-				var button = ((CheckoutScreen) client.screen).widgetOf(CheckoutScreen.CHECKOUT);
+				var button = ((CheckoutScreen) client.gui.screen()).widgetOf(CheckoutScreen.CHECKOUT);
 				if (!button.getMessage().getString().equals(CheckoutScreen.CHECKOUT + " v1") || button.active) {
 					throw new AssertionError("Expected a greyed-out 'Check out v1' but got '" + button.getMessage().getString() + "', active " + button.active);
 				}
@@ -77,16 +77,16 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 
 			// Show modified blocks closes everything and highlights the change.
 			clickWidget(context, CheckoutScreen.SHOW_MODIFIED);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> DiffManager.active() != null);
 
 			// Ticked, v1 goes into the copy over the changed block.
 			openCheckout(context);
 			clickVersion(context, 1);
 			clickWidget(context, CheckoutScreen.OVERRIDE);
-			context.waitFor(client -> ((CheckoutScreen) client.screen).widgetOf(CheckoutScreen.CHECKOUT).active);
+			context.waitFor(client -> ((CheckoutScreen) client.gui.screen()).widgetOf(CheckoutScreen.CHECKOUT).active);
 			clickWidget(context, CheckoutScreen.CHECKOUT);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> ClientPlacements.selected() != null && ClientPlacements.selected().head() == 1);
 			if (!blockAt(singleplayer, tower.min()).is(Blocks.STONE_BRICKS) || blockAt(singleplayer, tower.max()).is(Blocks.GOLD_BLOCK)) {
 				throw new AssertionError("Expected v1 in " + label + " but found " + blockAt(singleplayer, tower.min()) + " and " + blockAt(singleplayer, tower.max()));
@@ -94,13 +94,13 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 
 			// Nothing changed now: no Show modified blocks, and v2 goes back without ticking the box.
 			openCheckout(context);
-			context.waitFor(client -> ((CheckoutScreen) client.screen).modified() == 0);
-			if (context.computeOnClient(client -> ((CheckoutScreen) client.screen).widgetOf(CheckoutScreen.SHOW_MODIFIED)) != null) {
+			context.waitFor(client -> ((CheckoutScreen) client.gui.screen()).modified() == 0);
+			if (context.computeOnClient(client -> ((CheckoutScreen) client.gui.screen()).widgetOf(CheckoutScreen.SHOW_MODIFIED)) != null) {
 				throw new AssertionError("Expected no Show modified blocks with nothing modified");
 			}
 			clickVersion(context, 2);
 			clickWidget(context, CheckoutScreen.CHECKOUT);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> ClientPlacements.selected() != null && ClientPlacements.selected().head() == 2);
 			if (!blockAt(singleplayer, tower.max()).is(Blocks.GOLD_BLOCK)) {
 				throw new AssertionError("Expected v2 back in " + label + " but found " + blockAt(singleplayer, tower.max()));
@@ -119,9 +119,9 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 	/** Clicks the cell of version {@code version} in the checkout window. */
 	private static void clickVersion(ClientGameTestContext context, int version) {
 		ScreenRectangle cell = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof CheckoutScreen screen ? screen.cellOf(version) : null;
+			ScreenRectangle found = client.gui.screen() instanceof CheckoutScreen screen ? screen.cellOf(version) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a cell for v" + version + " on " + client.screen);
+				throw new AssertionError("Expected a cell for v" + version + " on " + client.gui.screen());
 			}
 			return found;
 		});
@@ -131,9 +131,9 @@ public class VcsBrowserCheckoutGameTest extends VcsGameTest {
 	/** Clicks the button or checkbox labelled {@code label} in the checkout window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof CheckoutScreen screen ? screen.rectangleOf(label) : null;
+			ScreenRectangle found = client.gui.screen() instanceof CheckoutScreen screen ? screen.rectangleOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found;
 		});

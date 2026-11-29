@@ -6,6 +6,7 @@
 		"ClientChunkCacheMixin",
 		"MinecraftMixin",
 		"MouseHandlerMixin",
+		"PictureInPictureRendererAccessor",
 		"RenderSectionRegionMixin"
 	],
 	"injectors": {

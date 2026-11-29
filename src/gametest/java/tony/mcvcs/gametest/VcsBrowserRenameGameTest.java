@@ -13,9 +13,9 @@ import static tony.mcvcs.gametest.BrowserTestSupport.summary;
 
 import java.nio.file.Files;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import org.lwjgl.glfw.GLFW;
 
 import tony.mcvcs.build.BuildStorage;
 import tony.mcvcs.client.browser.BuildBrowser;
@@ -38,9 +38,9 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 
 			openRename(context);
 			assertField(context, HALL, false);
-			context.getInput().pressKey(GLFW.GLFW_KEY_B);
+			context.getInput().pressKey(InputConstants.KEY_B);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof RenameBuildScreen))) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof RenameBuildScreen))) {
 				throw new AssertionError("Expected B typed into the rename field to leave the window open");
 			}
 			setField(context, "1" + RENAMED);
@@ -60,7 +60,7 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 			// Enter saves, and the overlay comes back listing the build under its new name.
 			openRename(context);
 			setField(context, RENAMED);
-			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+			context.getInput().pressKey(InputConstants.KEY_RETURN);
 			context.waitForScreen(BuildBrowserScreen.class);
 			context.waitFor(client -> BuildBrowser.listState() == BuildBrowser.ListState.LOADED && summary(HALL) == null && summary(RENAMED) != null);
 			if (!Files.isRegularFile(BuildStorage.buildFile(RENAMED)) || Files.exists(BuildStorage.directory(HALL))) {
@@ -78,8 +78,8 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 	/** The rename window's field holds {@code name}, and Save can be pressed or not as {@code canSave} says. */
 	private static void assertField(ClientGameTestContext context, String name, boolean canSave) {
 		context.runOnClient(client -> {
-			if (!(client.screen instanceof RenameBuildScreen screen)) {
-				throw new AssertionError("Expected the rename window but found " + client.screen);
+			if (!(client.gui.screen() instanceof RenameBuildScreen screen)) {
+				throw new AssertionError("Expected the rename window but found " + client.gui.screen());
 			}
 			String value = field(client).getValue();
 			if (!value.equals(name) || screen.canPressSave() != canSave) {
@@ -92,9 +92,9 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 	/** Clicks the button labelled {@code label} in the rename window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof RenameBuildScreen screen ? screen.widgetOf(label) : null;
+			ScreenRectangle found = client.gui.screen() instanceof RenameBuildScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found;
 		});

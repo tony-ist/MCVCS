@@ -11,6 +11,7 @@ import static tony.mcvcs.gametest.VcsTestSupport.setBlock;
 
 import java.util.function.Consumer;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -22,7 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import org.lwjgl.glfw.GLFW;
 
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.client.browser.BuildBrowser;
@@ -56,7 +56,7 @@ final class BrowserTestSupport {
 	static void inWorld(ClientGameTestContext context, Consumer<TestSingleplayerContext> test) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			ClientConfig.override(settings(0.0));
 			test.accept(singleplayer);
 		} finally {
@@ -118,7 +118,7 @@ final class BrowserTestSupport {
 	/** Closes the open overlay with {@code B}. */
 	static void close(ClientGameTestContext context) {
 		context.getInput().pressKey(BuildBrowserKey.KEY);
-		context.waitFor(client -> client.screen == null);
+		context.waitFor(client -> client.gui.screen() == null);
 	}
 
 	static BuildSummary summary(String name) {
@@ -166,9 +166,9 @@ final class BrowserTestSupport {
 
 	static ScreenRectangle cellOf(ClientGameTestContext context, String name) {
 		return context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof BuildBrowserScreen screen ? screen.cellOf(name) : null;
+			ScreenRectangle found = client.gui.screen() instanceof BuildBrowserScreen screen ? screen.cellOf(name) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a cell for " + name + " on " + client.screen);
+				throw new AssertionError("Expected a cell for " + name + " on " + client.gui.screen());
 			}
 			return found;
 		});
@@ -191,7 +191,7 @@ final class BrowserTestSupport {
 	static void clickButton(ClientGameTestContext context, String name, String label) {
 		hover(context, name);
 		ScreenRectangle button = context.computeOnClient(client -> {
-			Button found = client.screen instanceof BuildBrowserScreen screen ? screen.buttonOf(label) : null;
+			Button found = client.gui.screen() instanceof BuildBrowserScreen screen ? screen.buttonOf(label) : null;
 			if (found == null) {
 				throw new AssertionError("Expected a " + label + " button on the cell of " + name);
 			}
@@ -211,7 +211,7 @@ final class BrowserTestSupport {
 		ScreenRectangle button = context.computeOnClient(client -> {
 			Button found = headerButton(client, label);
 			if (found == null) {
-				throw new AssertionError("Expected a " + label + " button on " + client.screen);
+				throw new AssertionError("Expected a " + label + " button on " + client.gui.screen());
 			}
 			return found.getRectangle();
 		});
@@ -220,7 +220,7 @@ final class BrowserTestSupport {
 
 	/** The overlay's header button labelled {@code label}, or null if the overlay has none. */
 	static Button headerButton(Minecraft client, String label) {
-		return client.screen instanceof BuildBrowserScreen screen ? screen.children().stream()
+		return client.gui.screen() instanceof BuildBrowserScreen screen ? screen.children().stream()
 			.filter(child -> child instanceof Button found && found.getMessage().getString().equals(label))
 			.map(Button.class::cast).findFirst().orElse(null) : null;
 	}
@@ -257,7 +257,7 @@ final class BrowserTestSupport {
 
 	/** The open window's text field. */
 	static EditBox field(Minecraft client) {
-		return client.screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
+		return client.gui.screen().children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
 	}
 
 	/** Clicks the middle of {@code area}. */
@@ -268,7 +268,7 @@ final class BrowserTestSupport {
 	/** Clicks at {@code (x, y)} in GUI coordinates. */
 	static void clickAt(ClientGameTestContext context, double x, double y) {
 		moveTo(context, x, y);
-		context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
+		context.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTicks(2);
 	}
 

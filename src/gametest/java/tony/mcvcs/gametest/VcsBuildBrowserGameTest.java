@@ -27,11 +27,11 @@ import static tony.mcvcs.gametest.VcsTestSupport.setBlock;
 
 import java.util.Arrays;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.world.level.block.Blocks;
-import org.lwjgl.glfw.GLFW;
 
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.client.browser.BuildBrowser;
@@ -130,10 +130,10 @@ public class VcsBuildBrowserGameTest extends VcsGameTest {
 			if (Arrays.stream(client.options.keyMappings).noneMatch(mapping -> mapping == BuildBrowserKey.KEY)) {
 				throw new AssertionError("Expected the builds overlay key among the game's key mappings");
 			}
-			if (BuildBrowserKey.KEY.getDefaultKey().getValue() != GLFW.GLFW_KEY_B) {
+			if (BuildBrowserKey.KEY.getDefaultKey().getValue() != InputConstants.KEY_B) {
 				throw new AssertionError("Expected the builds overlay key to default to B but got " + BuildBrowserKey.KEY.getDefaultKey());
 			}
-			if (!I18n.exists(BuildBrowserKey.KEY.getName())) {
+			if (!Language.getInstance().has(BuildBrowserKey.KEY.getName())) {
 				throw new AssertionError("Expected a translation for " + BuildBrowserKey.KEY.getName());
 			}
 		});
@@ -142,13 +142,13 @@ public class VcsBuildBrowserGameTest extends VcsGameTest {
 	/** In a world without cheats the player may not run {@code /vcs}, so the overlay lists nothing and says why. */
 	private static void checkDenied(ClientGameTestContext context) {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(false)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			context.getInput().pressKey(BuildBrowserKey.KEY);
 			context.waitForScreen(BuildBrowserScreen.class);
 			context.waitFor(client -> BuildBrowser.listState() == BuildBrowser.ListState.DENIED);
 			context.takeScreenshot("mcvcs-builds-overlay-denied");
-			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-			context.waitFor(client -> client.screen == null);
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			context.waitFor(client -> client.gui.screen() == null);
 		}
 	}
 }

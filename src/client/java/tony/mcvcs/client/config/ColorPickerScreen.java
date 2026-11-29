@@ -3,6 +3,7 @@ package tony.mcvcs.client.config;
 import java.util.List;
 import java.util.function.IntConsumer;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -160,7 +161,7 @@ public final class ColorPickerScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (minecraft != null) {
-			minecraft.setScreen(parent);
+			minecraft.gui.setScreen(parent);
 		}
 	}
 
@@ -252,7 +253,7 @@ public final class ColorPickerScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			Layout layout = layout();
 			if (inside(layout.square(), event.x(), event.y())) {
 				drag = Drag.SQUARE;

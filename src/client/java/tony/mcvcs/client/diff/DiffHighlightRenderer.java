@@ -28,8 +28,8 @@ import tony.mcvcs.diff.ChangeKind;
  * draws it through walls all the same, for builds small enough to take it.
  * <p>
  * The shell is packed for the GPU on a worker thread and kept there as a {@link DiffMesh} until the diff goes or the
- * colors change, so a frame costs the same however many blocks changed. Drawn where the game draws its own gizmos,
- * or at the very end of the world's drawing when on top. Only touched on the render thread, but for the packing.
+ * colors change, so a frame costs the same however many blocks changed. Drawn at the very end of the world's drawing.
+ * Only touched on the render thread, but for the packing.
  */
 public final class DiffHighlightRenderer {
 	/** Opacity of the faces relative to the outline, which is as opaque as {@link ClientConfig.Settings#changesOpacity} says. */
@@ -48,8 +48,9 @@ public final class DiffHighlightRenderer {
 	}
 
 	public static void register() {
-		LevelRenderEvents.BEFORE_GIZMOS.register(context -> draw(context, false));
-		LevelRenderEvents.END_MAIN.register(context -> draw(context, true));
+		// At the end of the main pass, once the world is drawn: earlier events run before the frame is, so what they
+		// draw is drawn over. Hidden by the blocks in front of it all the same, through the depth the world left.
+		LevelRenderEvents.END_MAIN.register(context -> draw(context, ClientConfig.settings().changesOnTop()));
 		// GPU memory can only be freed on the render thread, which is the client thread.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			if (client.isSameThread()) {
@@ -90,7 +91,7 @@ public final class DiffHighlightRenderer {
 		Matrix4f modelView = new Matrix4f(camera.viewRotationMatrix);
 		RenderSystem.getProjectionType().applyLayeringTransform(modelView, 1.0f);
 		modelView.translate((float) (origin.getX() - camera.pos.x), (float) (origin.getY() - camera.pos.y), (float) (origin.getZ() - camera.pos.z));
-		RenderTarget target = client.getMainRenderTarget();
+		RenderTarget target = client.gameRenderer.mainRenderTarget();
 		shown.draw(modelView, settings.changesOpacity() / 100.0f, onTop, target.getColorTextureView(), target.getDepthTextureView());
 	}
 

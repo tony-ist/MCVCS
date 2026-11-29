@@ -2,24 +2,24 @@ package tony.mcvcs.client.diff;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 
-import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.core.BlockPos;
@@ -115,7 +115,7 @@ public final class DiffMesh implements AutoCloseable {
 		try {
 			if (!shell.faces().isEmpty()) {
 				try (ByteBufferBuilder buffer = new ByteBufferBuilder(DefaultVertexFormat.POSITION_COLOR.getVertexSize() * 4 * shell.faces().size())) {
-					BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+					BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR);
 					for (DiffHighlights.Face face : shell.faces()) {
 						int color = fill(colors[face.kind().ordinal()]);
 						vertex(builder, face.a(), origin).setColor(color);
@@ -134,7 +134,7 @@ public final class DiffMesh implements AutoCloseable {
 			if (!shell.edges().isEmpty()) {
 				// Each vertex of a line is stored twice, see BufferBuilder.
 				try (ByteBufferBuilder buffer = new ByteBufferBuilder(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH.getVertexSize() * 4 * shell.edges().size())) {
-					BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH);
+					BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH);
 					for (DiffHighlights.Edge edge : shell.edges()) {
 						line(builder, edge, origin, stroke(colors[edge.kind().ordinal()]));
 					}
@@ -193,30 +193,30 @@ public final class DiffMesh implements AutoCloseable {
 			return;
 		}
 		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-			.writeTransform(modelView, new Vector4f(1.0f, 1.0f, 1.0f, opacity), new Vector3f(), new Matrix4f());
+			.writeTransform(new Matrix4f(modelView), new Vector4f(1.0f, 1.0f, 1.0f, opacity), new Vector3f(), new Matrix4f());
 		if (fills != null) {
-			drawLayer(onTop ? FILL_ON_TOP : RenderPipelines.DEBUG_FILLED_BOX, VertexFormat.Mode.QUADS, fills, fillIndices, transforms, false, color, depth);
+			drawLayer(onTop ? FILL_ON_TOP : RenderPipelines.DEBUG_FILLED_BOX, PrimitiveTopology.QUADS, fills, fillIndices, transforms, false, color, depth);
 		}
 		if (lines != null) {
-			drawLayer(onTop ? LINES_ON_TOP : RenderPipelines.LINES_TRANSLUCENT, VertexFormat.Mode.LINES, lines, lineIndices, transforms, true, color, depth);
+			drawLayer(onTop ? LINES_ON_TOP : RenderPipelines.LINES_TRANSLUCENT, PrimitiveTopology.LINES, lines, lineIndices, transforms, true, color, depth);
 		}
 	}
 
-	private static void drawLayer(RenderPipeline pipeline, VertexFormat.Mode mode, GpuBuffer vertices, int indexCount, GpuBufferSlice transforms,
+	private static void drawLayer(RenderPipeline pipeline, PrimitiveTopology mode, GpuBuffer vertices, int indexCount, GpuBufferSlice transforms,
 								  boolean withoutFog, GpuTextureView color, GpuTextureView depth) {
 		RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(mode);
 		GpuBuffer indices = sequential.getBuffer(indexCount);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-			.createRenderPass(() -> "MCVCS changes", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
-			pass.setPipeline(pipeline);
+			.createRenderPass(() -> "MCVCS changes", color, Optional.empty(), depth, OptionalDouble.empty())) {
+			pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
 			RenderSystem.bindDefaultUniforms(pass);
 			if (withoutFog) {
 				pass.setUniform("Fog", noFog());
 			}
 			pass.setUniform("DynamicTransforms", transforms);
-			pass.setVertexBuffer(0, vertices);
+			pass.setVertexBuffer(0, vertices.slice());
 			pass.setIndexBuffer(indices, sequential.type());
-			pass.drawIndexed(0, 0, indexCount, 1);
+			pass.drawIndexed(indexCount, 1, 0, 0, 0);
 		}
 	}
 

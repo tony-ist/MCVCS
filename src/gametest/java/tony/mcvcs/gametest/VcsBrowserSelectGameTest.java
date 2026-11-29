@@ -16,10 +16,10 @@ import static tony.mcvcs.gametest.BrowserTestSupport.summary;
 import static tony.mcvcs.gametest.BrowserTestSupport.tower;
 import static tony.mcvcs.gametest.VcsTestSupport.runCommand;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.core.BlockPos;
-import org.lwjgl.glfw.GLFW;
 
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
@@ -48,7 +48,7 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 			// Select closes the overlay and selects the hall's only copy.
 			open(context);
 			clickButton(context, HALL, BuildBrowserScreen.SELECT);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> {
 				ClientPlacement selected = ClientPlacements.selected();
 				return selected != null && selected.build().equals(HALL);
@@ -63,19 +63,19 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 			open(context);
 			clickButton(context, TOWER, BuildBrowserScreen.SELECT);
 			context.waitForScreen(PlacementPickerScreen.class);
-			String header = context.computeOnClient(client -> client.screen.getTitle().getString());
+			String header = context.computeOnClient(client -> client.gui.screen().getTitle().getString());
 			if (!header.contains(TOWER)) {
 				throw new AssertionError("Expected the placement picker's header to name " + TOWER + " but it says " + header);
 			}
 			screenshot(context, "mcvcs-builds-overlay-picker");
-			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
+			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitForScreen(BuildBrowserScreen.class);
 
 			// Clicking a copy closes both and selects it.
 			clickButton(context, TOWER, BuildBrowserScreen.SELECT);
 			context.waitForScreen(PlacementPickerScreen.class);
 			clickRow(context, Build.MAIN);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> {
 				ClientPlacement selected = ClientPlacements.selected();
 				return selected != null && selected.label().equals(TOWER + "/" + Build.MAIN);
@@ -86,14 +86,14 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 			clickButton(context, TOWER, BuildBrowserScreen.TP);
 			context.waitForScreen(PlacementPickerScreen.class);
 			clickRow(context, Build.MAIN);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			BlockPos onTower = new BlockPos(tower.min().getX() + 1, tower.max().getY() + 1, tower.min().getZ() + 1);
 			context.waitFor(client -> client.player.blockPosition().equals(onTower));
 
 			// With one copy, TP closes the overlay and puts the player on top of the bridge, at its centre.
 			open(context);
 			clickButton(context, BRIDGE, BuildBrowserScreen.TP);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			BlockPos onBridge = new BlockPos(bridge.min().getX() + 70, bridge.max().getY() + 1, bridge.min().getZ() + 1);
 			context.waitFor(client -> client.player.blockPosition().equals(onBridge));
 			// Going to a copy selects it too.
@@ -115,7 +115,7 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 			context.waitFor(client -> !headerButton(client, BuildBrowserScreen.CHECKOUT).active);
 			hover(context, HALL);
 			context.runOnClient(client -> {
-				BuildBrowserScreen screen = (BuildBrowserScreen) client.screen;
+				BuildBrowserScreen screen = (BuildBrowserScreen) client.gui.screen();
 				if (screen.buttonOf(BuildBrowserScreen.SELECT).active || screen.buttonOf(BuildBrowserScreen.TP).active || !screen.buttonOf(BuildBrowserScreen.PLACE).active) {
 					throw new AssertionError("Expected only Place to be pressable on a build with no placements");
 				}
@@ -134,9 +134,9 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 	/** Clicks the row of the copy called {@code name} in the placement picker. */
 	private static void clickRow(ClientGameTestContext context, String name) {
 		ScreenRectangle row = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof PlacementPickerScreen screen ? screen.rowOf(name) : null;
+			ScreenRectangle found = client.gui.screen() instanceof PlacementPickerScreen screen ? screen.rowOf(name) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a row for " + name + " on " + client.screen);
+				throw new AssertionError("Expected a row for " + name + " on " + client.gui.screen());
 			}
 			return found;
 		});
