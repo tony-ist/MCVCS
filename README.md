@@ -66,7 +66,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
   Replaces the selected build with that version. Refuses if you have unsaved changes.
   - `-f`: deletes unsaved changes and any blocks in the way.
 - `/vcs changes [version|label]`\
-  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, light blue is changed. You can pick other colors in the settings.
+  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, light blue is changed. You can pick other colors in the settings. Saving a version hides the highlights.
 - `/vcs changes off`\
   Hides the highlights.
 - `/vcs preview <version|label>`\
@@ -110,7 +110,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
 - `/vcs <command> -h`\
   Shows the full help for that command instead of running it.
 - `/vcs version`\
-  Shows the version of MCVCS the server runs.
+  Shows the version of MCVCS the server runs. To join a server that has MCVCS, you need the same version of MCVCS, or none at all.
 
 ## Hotkeys
 
@@ -222,7 +222,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
-- If client MCVCS version is not the same as server, deny joining server
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Confirm you want to resize when there are uncommited changes
 - Removing/editing labels through overlay

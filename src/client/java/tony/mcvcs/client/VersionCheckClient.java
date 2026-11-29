@@ -9,7 +9,7 @@ import tony.mcvcs.network.VersionCheck;
 
 /**
  * Client side of {@link VersionCheck}: tells a server with the mod which version the client has. A server with the
- * mod but too old to take it cannot do the comparison, so the client warns on its own.
+ * mod but too old to take it cannot do the comparison, so the client leaves on its own.
  */
 public final class VersionCheckClient {
 	private VersionCheckClient() {
@@ -20,7 +20,7 @@ public final class VersionCheckClient {
 			if (ClientPlayNetworking.canSend(ModVersionPayload.TYPE)) {
 				sender.sendPacket(new ModVersionPayload(VersionCheck.version()));
 			} else if (BuildBrowser.serverSupported()) {
-				client.player.sendSystemMessage(VersionCheck.mismatch(null, VersionCheck.version()));
+				handler.getConnection().disconnect(VersionCheck.mismatch(null, VersionCheck.version()));
 			}
 		});
 	}

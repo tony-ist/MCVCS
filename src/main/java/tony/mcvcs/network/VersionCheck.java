@@ -3,16 +3,15 @@ package tony.mcvcs.network;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
 import tony.mcvcs.MCVCS;
 
 /**
- * Warns a player whose client has a different version of the mod than the server. The client sends its version on
- * join in a {@link ModVersionPayload}; the server answers a mismatch with a chat warning. Everything keeps working,
- * as far as the two versions understand each other.
+ * Keeps out a player whose client has a different version of the mod than the server. The client sends its version
+ * on join in a {@link ModVersionPayload}; the server disconnects it on a mismatch. A client without the mod sends
+ * nothing and may stay.
  */
 public final class VersionCheck {
 	private VersionCheck() {
@@ -23,7 +22,9 @@ public final class VersionCheck {
 		PayloadTypeRegistry.serverboundPlay().register(ModVersionPayload.TYPE, ModVersionPayload.STREAM_CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(ModVersionPayload.TYPE, (payload, context) -> {
 			if (!payload.version().equals(version())) {
-				context.player().sendSystemMessage(mismatch(version(), payload.version()));
+				MCVCS.LOGGER.info("Disconnecting {}: they have MCVCS {} but the server has {}",
+					context.player().getGameProfile().name(), payload.version(), version());
+				context.player().connection.disconnect(mismatch(version(), payload.version()));
 			}
 		});
 	}
@@ -34,12 +35,15 @@ public final class VersionCheck {
 	}
 
 	/**
-	 * The warning for a client on {@code clientVersion} joining a server on {@code serverVersion}, or on a version too
-	 * old to say which when {@code serverVersion} is {@code null}.
+	 * Why a client on {@code clientVersion} cannot join a server on {@code serverVersion}, or on a version too old to
+	 * say which when {@code serverVersion} is {@code null}.
 	 */
 	public static MutableComponent mismatch(String serverVersion, String clientVersion) {
-		String server = serverVersion == null ? "an older version" : serverVersion;
-		return Component.literal("This server has MCVCS " + server + " but you have " + clientVersion
-			+ "; some things may not work.").withStyle(ChatFormatting.YELLOW);
+		if (serverVersion == null) {
+			return Component.literal("This server has an older version of MCVCS than your " + clientVersion
+				+ ". Install the server's version of MCVCS to join.");
+		}
+		return Component.literal("This server has MCVCS " + serverVersion + " but you have " + clientVersion
+			+ ". Install MCVCS " + serverVersion + " to join.");
 	}
 }
