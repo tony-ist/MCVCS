@@ -59,7 +59,8 @@ public final class PlacePreviewRenderer {
 		Status status = PlacePreviewStatus.status();
 		// A status worked out for another box is one move old, so the box speaks for itself until the next tick.
 		boolean placeable = status == null || !status.box().equals(preview.box()) || status.placeable();
-		AABB aabb = PlacePreviewKeys.aabb(preview.box());
+		// Where the copy is drawn, sliding after a turn of the wheel, see PlacePreviewMotion.
+		AABB aabb = PlacePreviewMotion.aabb(preview);
 		Gizmos.cuboid(aabb.inflate(OUTSET), placeable ? STYLE : REFUSED_STYLE).setAlwaysOnTop();
 
 		// The text hangs down from its position, so the position is lifted by the text's own height to keep the gap.

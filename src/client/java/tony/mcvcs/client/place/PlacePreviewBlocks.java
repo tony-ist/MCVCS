@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
@@ -93,9 +94,12 @@ public final class PlacePreviewBlocks {
 		// From the camera to the copy's minimum corner, worked out in doubles so a copy far from the world's origin
 		// does not wobble; a coarser mesh is scaled back up to the copy's own size.
 		CameraRenderState camera = context.levelState().cameraRenderState;
+		// Drawn where it is sliding to after a turn of the wheel, see PlacePreviewMotion.
 		BlockPos min = preview.box().min();
+		Vec3 offset = PlacePreviewMotion.offset(preview);
 		Matrix4f modelView = new Matrix4f(camera.viewRotationMatrix)
-			.translate((float) (min.getX() - camera.pos.x), (float) (min.getY() - camera.pos.y), (float) (min.getZ() - camera.pos.z))
+			.translate((float) (min.getX() + offset.x - camera.pos.x), (float) (min.getY() + offset.y - camera.pos.y),
+				(float) (min.getZ() + offset.z - camera.pos.z))
 			.scale(shown.scale());
 		RenderTarget target = ChunkSectionLayerGroup.TRANSLUCENT.outputTarget();
 		// Depth first, then colour where it is nearest: only the copy's front surface shows, see PlacePreviewPipelines.

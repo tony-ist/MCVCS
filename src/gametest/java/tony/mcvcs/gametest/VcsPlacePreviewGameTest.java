@@ -27,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
@@ -36,6 +37,7 @@ import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.place.PlacePreviewBlocks;
 import tony.mcvcs.client.place.PlacePreviewKeys;
 import tony.mcvcs.client.place.PlacePreviewKeys.ScrollAxis;
+import tony.mcvcs.client.place.PlacePreviewMotion;
 import tony.mcvcs.client.place.PlacePreviewStatus;
 import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
@@ -126,6 +128,31 @@ public class VcsPlacePreviewGameTest extends VcsGameTest {
 			// The scroll key held, the wheel does what 8 and 2 do: a notch up pushes the copy away, a notch down
 			// pulls it back, one block each, whichever way round the wheel is turned.
 			box = scroll(context, box, 1.0, 0, 0, 1);
+			box = scroll(context, box, -1.0, 0, 0, -1);
+
+			// A notch slides the copy there rather than jumping: right after it, it is still drawn where it was, a
+			// block back, and a moment later where it now stands.
+			aim(context, box);
+			context.getInput().holdKey(PlacePreviewKeys.SCROLL);
+			try {
+				context.waitTicks(1);
+				Vec3 lag = context.computeOnClient(client -> {
+					PlacePreviewKeys.scrolled(client, 1.0);
+					return PlacePreviewMotion.offset(PreviewManager.place());
+				});
+				if (lag.z > -0.5 || lag.x != 0.0 || lag.y != 0.0) {
+					throw new AssertionError("Expected the copy to be drawn about a block back right after a notch, but it is off by " + lag);
+				}
+			} finally {
+				context.getInput().releaseKey(PlacePreviewKeys.SCROLL);
+			}
+			box = new BuildBox(box.min().offset(0, 0, 1), box.max().offset(0, 0, 1));
+			assertShowing(context, box);
+			context.waitTicks(10);
+			Vec3 settled = context.computeOnClient(client -> PlacePreviewMotion.offset(PreviewManager.place()));
+			if (!settled.equals(Vec3.ZERO)) {
+				throw new AssertionError("Expected the copy to have slid all the way, but it is still off by " + settled);
+			}
 			box = scroll(context, box, -1.0, 0, 0, -1);
 
 			// The wheel takes the top and the bottom of the box as well, which the numpad keys leave alone. Looking

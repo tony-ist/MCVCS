@@ -201,7 +201,11 @@ public final class PlacePreviewKeys {
 		// The key can go down and the wheel turn before a tick has picked the axis, so it is picked here as well.
 		ScrollAxis axis = scrollAxis(client);
 		if (axis != null) {
-			move(client, amount > 0.0 ? axis.away() : axis.away().getOpposite());
+			Direction direction = amount > 0.0 ? axis.away() : axis.away().getOpposite();
+			if (move(client, direction)) {
+				// Drawn sliding there rather than jumping, see PlacePreviewMotion.
+				PlacePreviewMotion.moved(PreviewManager.place(), direction);
+			}
 		}
 		return true;
 	}
@@ -436,13 +440,13 @@ public final class PlacePreviewKeys {
 		};
 	}
 
-	/** Slides the copy one block {@code direction}. */
-	private static void move(Minecraft client, Direction direction) {
+	/** Slides the copy one block {@code direction}; answers whether it moved. */
+	private static boolean move(Minecraft client, Direction direction) {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
 		// A copy left standing in another dimension is neither seen nor moved from here.
 		if (preview == null || player == null || !preview.blocks().dimension().equals(player.level().dimension())) {
-			return;
+			return false;
 		}
 
 		BlockPos min = preview.box().min().relative(direction);
@@ -452,6 +456,7 @@ public final class PlacePreviewKeys {
 		// The move changed what the copy stands over, and the message about to be sent reports it.
 		PlacePreviewStatus.refresh(client);
 		announce(client);
+		return true;
 	}
 
 	/**
