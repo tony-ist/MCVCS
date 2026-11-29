@@ -15,6 +15,8 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
@@ -62,9 +64,13 @@ public final class DiffMesh implements AutoCloseable {
 		.withLocation(Identifier.fromNamespaceAndPath(MCVCS.MOD_ID, "pipeline/changes_fill_on_top"))
 		.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
 		.build();
-	/** {@link RenderPipelines#LINES_TRANSLUCENT}, not hidden by anything in front of it. */
+	/**
+	 * {@link RenderPipelines#LINES_TRANSLUCENT}, not hidden by anything in front of it. Blended as that one is, since the
+	 * lines snippet, unlike the filled one, leaves out the color target.
+	 */
 	private static final RenderPipeline LINES_ON_TOP = RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
 		.withLocation(Identifier.fromNamespaceAndPath(MCVCS.MOD_ID, "pipeline/changes_lines_on_top"))
+		.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
 		.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
 		.build();
 	/** Fog that never starts: the lines' fog is worked out from their vertices, which are not relative to the camera. */

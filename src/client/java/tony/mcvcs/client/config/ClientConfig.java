@@ -149,6 +149,11 @@ public final class ClientConfig {
 			return new Settings(speed, size, limit, showLabels, showSelectionBox, changesOpacity, changesOnTop, addedColor, removedColor, changedColor);
 		}
 
+		/** These settings, with the highlighted changes shown through the blocks in front of them or not. */
+		public Settings withChangesOnTop(boolean onTop) {
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, showLabels, showSelectionBox, changesOpacity, onTop, addedColor, removedColor, changedColor);
+		}
+
 		/** These settings, with {@code kind}'s changes highlighted in {@code rgb}. */
 		public Settings withColor(ChangeKind kind, int rgb) {
 			int color = rgb & 0xFFFFFF;

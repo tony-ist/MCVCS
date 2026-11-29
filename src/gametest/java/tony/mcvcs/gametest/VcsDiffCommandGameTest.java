@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.diff.ClientDiff;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
 import tony.mcvcs.client.diff.DiffHighlights;
@@ -167,6 +168,19 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 		context.waitTicks(2);
 		screenshotLastFrame(context, "mcvcs-vcs-diff-shell");
+
+		// A stone wall outside the build, just in front of its west half: the changes behind it are hidden, unless the
+		// settings show them through the blocks in front of them.
+		fill(singleplayer, min.offset(0, 0, -1), min.offset(3, 3, -1), Blocks.STONE.defaultBlockState());
+		context.waitTicks(5);
+		screenshotLastFrame(context, "mcvcs-vcs-diff-shell-behind-wall");
+		context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withChangesOnTop(true)));
+		try {
+			context.waitTicks(2);
+			screenshotLastFrame(context, "mcvcs-vcs-diff-shell-on-top");
+		} finally {
+			context.runOnClient(client -> ClientConfig.load());
+		}
 	}
 
 	private static void fill(TestSingleplayerContext singleplayer, BlockPos from, BlockPos to, BlockState state) {

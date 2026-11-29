@@ -28,7 +28,7 @@ import tony.mcvcs.diff.ChangeKind;
  * draws it through walls all the same, for builds small enough to take it.
  * <p>
  * The shell is packed for the GPU on a worker thread and kept there as a {@link DiffMesh} until the diff goes or the
- * colors change, so a frame costs the same however many blocks changed. Drawn at the very end of the world's drawing.
+ * colors change, so a frame costs the same however many blocks changed. Drawn once the world's own render pass is done.
  * Only touched on the render thread, but for the packing.
  */
 public final class DiffHighlightRenderer {
@@ -48,9 +48,9 @@ public final class DiffHighlightRenderer {
 	}
 
 	public static void register() {
-		// At the end of the main pass, once the world is drawn: earlier events run before the frame is, so what they
-		// draw is drawn over. Hidden by the blocks in front of it all the same, through the depth the world left.
-		LevelRenderEvents.END_MAIN.register(context -> draw(context, ClientConfig.settings().changesOnTop()));
+		// Right after the world's own render pass, while its depth is still there to hide the shell behind blocks:
+		// END_MAIN comes after the pass for always-on-top gizmos (the build labels among them), which clears that depth.
+		LevelRenderEvents.AFTER_RENDER_PASS.register(context -> draw(context, ClientConfig.settings().changesOnTop()));
 		// GPU memory can only be freed on the render thread, which is the client thread.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			if (client.isSameThread()) {
