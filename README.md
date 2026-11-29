@@ -222,6 +222,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
+- If client MCVCS version is not the same as server, deny joining server
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Confirm you want to resize when there are uncommited changes
 - Removing/editing labels through overlay
