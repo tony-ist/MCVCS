@@ -23,7 +23,7 @@ import tony.mcvcs.client.build.ClientPlacements;
  * Asks which placement the builds overlay's {@code Select} or {@code TP} button means, for a build that has several: a
  * window over the overlay, headed with the build's name, listing each placement's name and the corner its box starts
  * at, and its dimension if that is not the overworld. Clicking one closes the window and the overlay and runs
- * {@code /vcs select} or {@code /vcs tp} for that placement, as if typed. {@code Cancel}, Escape or a click outside the
+ * {@code /vcs select} or {@code /vcs tp} for that placement, as if typed; {@code /vcs tp} also selects it first. {@code Cancel}, Escape or a click outside the
  * window goes back to the overlay; the overlay's key closes both.
  * <p>
  * The list is the placements the client knew of when the window opened. The selected placement's name is yellow, the
@@ -46,6 +46,15 @@ public final class PlacementPickerScreen extends Screen {
 		/** The command it runs, without the slash, the build or the placement, e.g. {@code vcs tp}. */
 		public String command() {
 			return command;
+		}
+
+		/**
+		 * The commands, without the slash, to send for placement {@code placement} of build {@code build}, in order:
+		 * going to a copy selects it as well.
+		 */
+		public List<String> commands(String build, String placement) {
+			String target = " " + build + " " + placement;
+			return this == TP ? List.of(SELECT.command + target, command + target) : List.of(command + target);
 		}
 	}
 
@@ -189,7 +198,9 @@ public final class PlacementPickerScreen extends Screen {
 		}
 		if (player != null) {
 			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(action.command() + " " + build + " " + placement.placement());
+			for (String command : action.commands(build, placement.placement())) {
+				player.connection.sendCommand(command);
+			}
 		}
 	}
 

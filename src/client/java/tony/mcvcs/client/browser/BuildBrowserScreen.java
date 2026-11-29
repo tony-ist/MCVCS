@@ -865,8 +865,10 @@ public final class BuildBrowserScreen extends Screen {
 			.toList();
 		if (placements.size() > 1) {
 			minecraft.setScreen(new PlacementPickerScreen(this, build.name(), action, placements));
+		} else if (placements.size() == 1) {
+			run(target -> action.commands(target.name(), placements.getFirst().placement()));
 		} else {
-			run(target -> action.command() + " " + target.name());
+			run(target -> List.of(action.command() + " " + target.name()));
 		}
 	}
 
@@ -882,12 +884,12 @@ public final class BuildBrowserScreen extends Screen {
 		if (build.versions().size() > 1) {
 			minecraft.setScreen(new VersionPickerScreen(this, build));
 		} else {
-			run(target -> VersionPickerScreen.placeCommand(target, target.latest()));
+			run(target -> List.of(VersionPickerScreen.placeCommand(target, target.latest())));
 		}
 	}
 
-	/** Closes the overlay and runs the command {@code command} makes for the build the buttons are on, as if typed. */
-	private void run(Function<BuildSummary, String> command) {
+	/** Closes the overlay and runs the commands {@code commands} makes for the build the buttons are on, in order, as if typed. */
+	private void run(Function<BuildSummary, List<String>> commands) {
 		BuildSummary build = buttonsFor;
 		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (build == null) {
@@ -896,7 +898,9 @@ public final class BuildBrowserScreen extends Screen {
 		onClose();
 		if (player != null) {
 			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(command.apply(build));
+			for (String command : commands.apply(build)) {
+				player.connection.sendCommand(command);
+			}
 		}
 	}
 

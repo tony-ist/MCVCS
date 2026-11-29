@@ -32,7 +32,7 @@ import tony.mcvcs.command.VcsCommandUnplace;
 import tony.mcvcs.network.BuildSummary;
 
 /**
- * A cell's Select and TP buttons select its build's copy and teleport on top of it, asking which copy, headed with the
+ * A cell's Select and TP buttons select its build's copy and teleport on top of it (selecting it too), asking which copy, headed with the
  * build's name, for a build with several; for a build placed nowhere both are greyed out and do nothing, and with
  * nothing selected Checkout is greyed out too.
  */
@@ -96,6 +96,11 @@ public class VcsBrowserSelectGameTest extends VcsGameTest {
 			context.waitFor(client -> client.screen == null);
 			BlockPos onBridge = new BlockPos(bridge.min().getX() + 70, bridge.max().getY() + 1, bridge.min().getZ() + 1);
 			context.waitFor(client -> client.player.blockPosition().equals(onBridge));
+			// Going to a copy selects it too.
+			context.waitFor(client -> {
+				ClientPlacement selected = ClientPlacements.selected();
+				return selected != null && selected.build().equals(BRIDGE);
+			});
 
 			// A build placed nowhere has Select and TP greyed out, and pressing one does nothing.
 			runCommand(context, "vcs select " + HALL);
