@@ -20,14 +20,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
@@ -80,6 +83,11 @@ public final class BuildBrowserScreen extends Screen {
 	static final int HEADER = 32;
 	/** Space between cells, and between the grid and the edges of the screen. */
 	static final int GAP = 8;
+	/** The mod's icon, drawn left of the title. */
+	private static final Identifier LOGO = Identifier.fromNamespaceAndPath(MCVCS.MOD_ID, "icon.png");
+	private static final int LOGO_TEXTURE_SIZE = 128;
+	private static final int LOGO_SIZE = 16;
+	private static final int LOGO_GAP = 4;
 	/** Height of the text under each preview: the name, then the version and its tags. */
 	static final int LABEL = 24;
 	/** Where the previews start turning from, in degrees: a corner towards the viewer, so two faces show. */
@@ -612,10 +620,15 @@ public final class BuildBrowserScreen extends Screen {
 		int buttonsLeft = diff != null ? diff.getX() : width;
 		// The mod's own version follows the title in grey, so players can tell which MCVCS they have.
 		Component heading = title.copy().append(Component.literal(" " + VersionCheck.version()).withStyle(ChatFormatting.GRAY));
-		int titleWidth = font.width(heading);
+		// The mod's logo sits left of the title; the two are placed as one.
+		int logoRoom = LOGO_SIZE + LOGO_GAP;
+		int titleWidth = logoRoom + font.width(heading);
 		int titleX = Math.max(cancelButtonsRight() + GAP, Math.min((width - titleWidth) / 2, buttonsLeft - GAP - titleWidth));
 		if (titleX + titleWidth <= buttonsLeft - GAP) {
-			graphics.text(font, heading, titleX, 12, WHITE);
+			int logoY = 12 + (font.lineHeight - 1 - LOGO_SIZE) / 2;
+			graphics.blit(RenderPipelines.GUI_TEXTURED, LOGO, titleX, logoY, 0, 0, LOGO_SIZE, LOGO_SIZE, LOGO_TEXTURE_SIZE,
+				LOGO_TEXTURE_SIZE, LOGO_TEXTURE_SIZE, LOGO_TEXTURE_SIZE);
+			graphics.text(font, heading, titleX + logoRoom, 12, WHITE);
 		}
 
 		switch (BuildBrowser.listState()) {
