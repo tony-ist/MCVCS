@@ -247,3 +247,4 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Split overlay tests into different game test files
 - Confirm you want to resize when there are uncommited changes
 - Check what happens when mcvcs build folder is copied to another mc instance
+- Ignore part of build, for example Program Memory from diffs and saves
