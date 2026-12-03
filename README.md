@@ -229,6 +229,10 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
 - Local history: store sequential block changes for each build that are uncommited
+- Remote repository to upload/download builds from
+- Integrate with discord uploader to upload mcvcs build via discord
+- Rename placement in overlay and command
+- Undo save
 
 ### Nice to have
 
@@ -242,3 +246,4 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Renaming placements
 - Split overlay tests into different game test files
 - Confirm you want to resize when there are uncommited changes
+- Check what happens when mcvcs build folder is copied to another mc instance

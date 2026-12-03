@@ -6,12 +6,12 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.Build;
@@ -40,7 +40,7 @@ import tony.mcvcs.network.DiffSender;
 public final class VcsCommandDiff {
 	static final VcsHelp HELP = new VcsHelp("changes", "/vcs changes [version | label | off]",
 		"highlight what changed in the selected build",
-		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, yellow for changed. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
+		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, blue for changed. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
 
 	private VcsCommandDiff() {
 	}
