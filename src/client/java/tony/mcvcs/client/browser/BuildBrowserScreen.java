@@ -363,7 +363,8 @@ public final class BuildBrowserScreen extends Screen {
 	/**
 	 * Labels the diff button {@link #HIDE_DIFF} while a diff is highlighted, and otherwise with how many blocks of the
 	 * selected placement changed since the version it holds, asking the server again whenever the selection changes; it
-	 * is greyed out while that is awaited or nothing changed. Then lines it up left of {@code Commit}.
+	 * is greyed out while that is awaited, or when nothing changed and live changes are off. Then lines it up left of
+	 * {@code Commit}.
 	 */
 	private void updateDiff() {
 		if (diff == null || commit == null) {
@@ -397,8 +398,10 @@ public final class BuildBrowserScreen extends Screen {
 				diff.active = true;
 			} else if (modified == 0) {
 				label = DIFF + " (0)";
-				tooltip = "No changes since v" + selected.head();
-				diff.active = false;
+				// With live changes there is something to show: whatever gets built next.
+				boolean live = ClientConfig.settings().liveChanges();
+				tooltip = live ? "No changes since v" + selected.head() + " yet. Click to see new changes as you build" : "No changes since v" + selected.head();
+				diff.active = live;
 			} else {
 				label = DIFF + " (" + String.format("%,d", modified) + ")";
 				tooltip = "Show the " + String.format("%,d", modified) + (modified == 1 ? " block" : " blocks")

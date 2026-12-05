@@ -38,6 +38,7 @@ import tony.mcvcs.diff.ChangeKind;
  *   "showSelectionBox": true,
  *   "changesOpacity": 75,
  *   "changesOnTop": false,
+ *   "liveChanges": true,
  *   "addedColor": "#4CE05A",
  *   "removedColor": "#F04A4A",
  *   "changedColor": "#7FAEFF"
@@ -116,16 +117,18 @@ public final class ClientConfig {
 	 * @param changesOpacity    how opaque the highlighted changes are, in percent, see
 	 *                          {@link tony.mcvcs.client.diff.DiffHighlightRenderer}
 	 * @param changesOnTop      whether the highlighted changes show through the blocks in front of them
+	 * @param liveChanges       whether the highlighted changes follow the world as blocks change, see
+	 *                          {@link tony.mcvcs.network.LiveDiffSender}, or stay as they were when shown
 	 * @param addedColor        color (RGB) of blocks added since the compared version
 	 * @param removedColor      color (RGB) of blocks removed since the compared version
 	 * @param changedColor      color (RGB) of blocks swapped for others since the compared version
 	 */
 	public record Settings(
 		double rotationSpeed, int cellSize, int autoDownloadLimit, boolean showLabels, boolean showSelectionBox, int changesOpacity, boolean changesOnTop,
-		int addedColor, int removedColor, int changedColor
+		boolean liveChanges, int addedColor, int removedColor, int changedColor
 	) {
 		public static final Settings DEFAULT = new Settings(DEFAULT_ROTATION_SPEED, DEFAULT_CELL_SIZE, DEFAULT_AUTO_DOWNLOAD_LIMIT, true, true, DEFAULT_CHANGES_OPACITY, false,
-			DEFAULT_ADDED_COLOR, DEFAULT_REMOVED_COLOR, DEFAULT_CHANGED_COLOR);
+			true, DEFAULT_ADDED_COLOR, DEFAULT_REMOVED_COLOR, DEFAULT_CHANGED_COLOR);
 		/** Reading only: a missing setting falls back to its default, so a file need only name what it changes. */
 		public static final Codec<Settings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 			Codec.doubleRange(0.0, MAX_ROTATION_SPEED).optionalFieldOf("rotationSpeed", DEFAULT_ROTATION_SPEED).forGetter(Settings::rotationSpeed),
@@ -135,25 +138,31 @@ public final class ClientConfig {
 			Codec.BOOL.optionalFieldOf("showSelectionBox", true).forGetter(Settings::showSelectionBox),
 			Codec.intRange(MIN_CHANGES_OPACITY, 100).optionalFieldOf("changesOpacity", DEFAULT_CHANGES_OPACITY).forGetter(Settings::changesOpacity),
 			Codec.BOOL.optionalFieldOf("changesOnTop", false).forGetter(Settings::changesOnTop),
+			Codec.BOOL.optionalFieldOf("liveChanges", true).forGetter(Settings::liveChanges),
 			COLOR_CODEC.optionalFieldOf("addedColor", DEFAULT_ADDED_COLOR).forGetter(Settings::addedColor),
 			COLOR_CODEC.optionalFieldOf("removedColor", DEFAULT_REMOVED_COLOR).forGetter(Settings::removedColor),
 			COLOR_CODEC.optionalFieldOf("changedColor", DEFAULT_CHANGED_COLOR).forGetter(Settings::changedColor)
 		).apply(instance, Settings::new));
 
+		/** These settings, with live changes switched as given. */
+		public Settings withLiveChanges(boolean live) {
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, showLabels, showSelectionBox, changesOpacity, changesOnTop, live, addedColor, removedColor, changedColor);
+		}
+
 		/** These settings, with the display of labels and of the selection box switched as given. */
 		public Settings withDisplay(boolean labels, boolean selectionBox) {
-			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox, changesOpacity, changesOnTop, addedColor, removedColor, changedColor);
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, labels, selectionBox, changesOpacity, changesOnTop, liveChanges, addedColor, removedColor, changedColor);
 		}
 
 		/** These settings, with the previews turning at {@code speed}, {@code cellSize} big and loading up to {@code autoDownloadLimit} blocks by themselves. */
 		public Settings withOverlay(double speed, int size, int limit) {
-			return new Settings(speed, size, limit, showLabels, showSelectionBox, changesOpacity, changesOnTop, addedColor, removedColor, changedColor);
+			return new Settings(speed, size, limit, showLabels, showSelectionBox, changesOpacity, changesOnTop, liveChanges, addedColor, removedColor, changedColor);
 		}
 
 		/** These settings, with {@code kind}'s changes highlighted in {@code rgb}. */
 		public Settings withColor(ChangeKind kind, int rgb) {
 			int color = rgb & 0xFFFFFF;
-			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, showLabels, showSelectionBox, changesOpacity, changesOnTop,
+			return new Settings(rotationSpeed, cellSize, autoDownloadLimit, showLabels, showSelectionBox, changesOpacity, changesOnTop, liveChanges,
 				kind == ChangeKind.ADDED ? color : addedColor, kind == ChangeKind.REMOVED ? color : removedColor, kind == ChangeKind.CHANGED ? color : changedColor);
 		}
 
@@ -185,6 +194,7 @@ public final class ClientConfig {
 			json.addProperty("showSelectionBox", showSelectionBox);
 			json.addProperty("changesOpacity", changesOpacity);
 			json.addProperty("changesOnTop", changesOnTop);
+			json.addProperty("liveChanges", liveChanges);
 			json.addProperty("addedColor", formatColor(addedColor));
 			json.addProperty("removedColor", formatColor(removedColor));
 			json.addProperty("changedColor", formatColor(changedColor));

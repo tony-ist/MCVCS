@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.diff.ClientDiff;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
 import tony.mcvcs.client.diff.DiffHighlights;
@@ -53,6 +54,9 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
 			singleplayer.getClientLevel().waitForChunksRender();
+			// The highlight as shown, not kept up to date: that is VcsLiveDiffGameTest's.
+			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(false)));
+			context.waitTicks(2);
 
 			// v1: a 3x2x2 stone box in front of and to the right of the player, with a gold block in the top north-west
 			// corner, the top north-east corner left empty and an empty barrel in the bottom north-west corner; all
@@ -137,6 +141,8 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 			assertMerging(box);
 
 			screenshotShell(context, singleplayer);
+		} finally {
+			context.runOnClient(client -> ClientConfig.load());
 		}
 	}
 

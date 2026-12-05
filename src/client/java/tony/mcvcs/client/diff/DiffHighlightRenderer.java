@@ -36,10 +36,11 @@ public final class DiffHighlightRenderer {
 	public static final float FILL_ALPHA = 0.3f;
 
 	private static @Nullable DiffMesh mesh;
-	/** The diff {@link #mesh} was packed from. */
-	private static @Nullable ClientDiff meshDiff;
-	/** The diff being packed, or last asked for, and its colors; anything else asks for a new mesh. */
-	private static @Nullable ClientDiff wanted;
+	/** The shell {@link #mesh} was packed from, and the session of its diff, see {@link ClientDiff#session}. */
+	private static DiffHighlights.@Nullable Shell meshShell;
+	private static long meshSession;
+	/** The shell being packed, or last asked for, and its colors; anything else asks for a new mesh. */
+	private static DiffHighlights.@Nullable Shell wanted;
 	private static int @Nullable [] wantedColors;
 	/** Bumped whenever another mesh is wanted, so one still being packed for what is no longer shown is dropped. */
 	private static int generation;
@@ -68,7 +69,7 @@ public final class DiffHighlightRenderer {
 	/** Whether the shell of the active diff is on the GPU in the colors the settings ask for, so it is drawn as it should be. */
 	public static boolean drawn() {
 		ClientDiff diff = DiffManager.active();
-		return diff != null && mesh != null && meshDiff == diff && mesh.colored(colors());
+		return diff != null && mesh != null && meshShell == diff.shell() && mesh.colored(colors());
 	}
 
 	/** Draws the shell of the active diff, if it is in this dimension and drawn {@code onTop} or not as the settings say. */
@@ -78,7 +79,8 @@ public final class DiffHighlightRenderer {
 		follow(diff);
 		ClientConfig.Settings settings = ClientConfig.settings();
 		DiffMesh shown = mesh;
-		if (settings.changesOnTop() != onTop || diff == null || shown == null || meshDiff != diff || client.level == null
+		// A live update keeps drawing the mesh of the diff before it until its own is packed, so nothing flickers.
+		if (settings.changesOnTop() != onTop || diff == null || shown == null || meshShell == null || meshSession != diff.session() || client.level == null
 			|| !diff.dimension().equals(client.level.dimension())) {
 			return;
 		}
@@ -96,8 +98,8 @@ public final class DiffHighlightRenderer {
 
 	/**
 	 * Packs the shell of {@code diff} if no mesh is packed or being packed for it in the colors the settings ask for,
-	 * and drops the mesh of a diff that is gone. New colors keep the mesh until the new one is done; another diff drops
-	 * it at once.
+	 * and drops the mesh of a diff that is gone. New colors, or a live update of the same diff, keep the mesh until the
+	 * new one is done; another diff drops it at once.
 	 */
 	private static void follow(@Nullable ClientDiff diff) {
 		if (diff == null) {
@@ -106,18 +108,19 @@ public final class DiffHighlightRenderer {
 			}
 			return;
 		}
+		DiffHighlights.Shell shell = diff.shell();
 		int[] colors = colors();
-		if (wanted == diff && Arrays.equals(wantedColors, colors)) {
+		if (wanted == shell && Arrays.equals(wantedColors, colors)) {
 			return;
 		}
-		if (meshDiff != diff || wanted != diff) {
+		if (mesh != null && meshSession != diff.session()) {
 			drop();
 		}
 
 		generation++;
-		wanted = diff;
+		wanted = shell;
 		wantedColors = colors;
-		if (mesh != null && meshDiff == diff && mesh.colored(colors)) {
+		if (mesh != null && meshShell == shell && mesh.colored(colors)) {
 			// Back to the colors the mesh it has was packed in.
 			return;
 		}
@@ -130,7 +133,7 @@ public final class DiffHighlightRenderer {
 			}
 			DiffMesh.Packed packed;
 			try {
-				packed = DiffMesh.pack(diff.shell(), diff.diff().box().min(), colors);
+				packed = DiffMesh.pack(shell, diff.diff().box().min(), colors);
 			} catch (RuntimeException e) {
 				MCVCS.LOGGER.error("Failed to pack the changes of '{}' v{} for drawing", diff.name(), diff.version(), e);
 				return;
@@ -144,7 +147,8 @@ public final class DiffHighlightRenderer {
 					mesh.close();
 				}
 				mesh = DiffMesh.upload(packed);
-				meshDiff = diff;
+				meshShell = shell;
+				meshSession = diff.session();
 			});
 		});
 	}
@@ -164,7 +168,7 @@ public final class DiffHighlightRenderer {
 		generation++;
 		wanted = null;
 		wantedColors = null;
-		meshDiff = null;
+		meshShell = null;
 		if (mesh != null) {
 			mesh.close();
 			mesh = null;

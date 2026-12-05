@@ -5,6 +5,7 @@ import static tony.mcvcs.gametest.VcsTestSupport.fillBox;
 import static tony.mcvcs.gametest.VcsTestSupport.playerPos;
 import static tony.mcvcs.gametest.VcsTestSupport.read;
 import static tony.mcvcs.gametest.VcsTestSupport.resetBuilds;
+import static tony.mcvcs.gametest.VcsTestSupport.runCommand;
 import static tony.mcvcs.gametest.VcsTestSupport.schematic;
 import static tony.mcvcs.gametest.VcsTestSupport.setBlock;
 
@@ -79,8 +80,24 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitForScreen(BuildBrowserScreen.class);
 			context.waitFor(client -> BuildBrowser.commitPreview() == null);
-			context.getInput().pressKey(BuildBrowserKey.KEY);
-			context.waitFor(client -> client.screen == null);
+
+			// Nothing changed: Diff (0) is greyed out, unless live changes are on, when it shows new changes as they come.
+			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(false)));
+			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)") != null);
+			context.waitTicks(2);
+			if (context.computeOnClient(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)").active)) {
+				throw new AssertionError("Expected Diff (0) greyed out with nothing changed and live changes off");
+			}
+			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(true)));
+			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)").active);
+			context.waitTicks(2);
+			clickHeader(context, BuildBrowserScreen.DIFF + " (0)");
+			context.waitFor(client -> client.screen == null && DiffManager.active() != null);
+			setBlock(singleplayer, max, Blocks.STONE_BRICKS.defaultBlockState());
+			context.waitFor(client -> DiffManager.active().diff().size() == 1, 200);
+			runCommand(context, "vcs changes off");
+			context.waitFor(client -> DiffManager.active() == null);
+			setBlock(singleplayer, max, Blocks.AIR.defaultBlockState());
 
 			// One block added, one removed, one changed: each counted and marked.
 			setBlock(singleplayer, max, Blocks.STONE_BRICKS.defaultBlockState());

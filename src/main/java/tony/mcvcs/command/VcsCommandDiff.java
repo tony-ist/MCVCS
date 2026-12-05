@@ -24,6 +24,7 @@ import tony.mcvcs.diff.BuildDiff;
 import tony.mcvcs.diff.ChangeKind;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.DiffSender;
+import tony.mcvcs.network.LiveDiffSender;
 
 /**
  * {@code /vcs changes [version | tag]}: compares the blocks currently inside the selected placement's box with that version,
@@ -40,7 +41,7 @@ import tony.mcvcs.network.DiffSender;
 public final class VcsCommandDiff {
 	static final VcsHelp HELP = new VcsHelp("changes", "/vcs changes [version | label | off]",
 		"highlight what changed in the selected build",
-		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, blue for changed. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
+		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, blue for changed. They update as you build. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
 
 	private VcsCommandDiff() {
 	}
@@ -76,10 +77,12 @@ public final class VcsCommandDiff {
 		BuildBox box = placement.viewBoxOf(against);
 		BuildBox covered = placement.boxOf(against);
 
+		BoxSnapshot from;
 		BuildDiff diff;
 		try {
 			// The version is the old side and the world the new one, so "added" reads as "built since that version".
-			diff = BuildDiff.between(BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered, placement.orientation()), BoxSnapshot.ofLevel(box, level));
+			from = BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered, placement.orientation());
+			diff = BuildDiff.between(from, BoxSnapshot.ofLevel(box, level));
 		} catch (NoSuchFileException e) {
 			source.sendFailure(VcsMessages.missingVersion(build.name(), against));
 			return 0;
@@ -90,6 +93,13 @@ public final class VcsCommandDiff {
 		}
 
 		boolean highlight = DiffSender.canSend(player);
+		if (diff.isEmpty() && highlight && LiveDiffSender.wanted(player)) {
+			// Nothing to highlight yet, but whatever is built from now on shows up as it happens.
+			DiffSender.send(player, placement, against, from, diff);
+			source.sendSuccess(() -> Component.empty().append(VcsMessages.placement(placement)).append(" has no changes since v" + against
+				+ "; new changes will be highlighted as you build. Run ").append(ChatButtons.command("/vcs changes off")).append(" to stop"), false);
+			return 0;
+		}
 		if (diff.isEmpty()) {
 			// Nothing to highlight, and a stale highlight of an earlier diff would be misleading next to this message.
 			if (highlight) {
@@ -100,7 +110,7 @@ public final class VcsCommandDiff {
 		}
 
 		if (highlight) {
-			DiffSender.send(player, placement, against, diff);
+			DiffSender.send(player, placement, against, from, diff);
 		}
 		source.sendSuccess(() -> {
 			MutableComponent summary = diffSummary(placement, against, diff);

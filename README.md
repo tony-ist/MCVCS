@@ -66,7 +66,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
   Replaces the selected build with that version. Refuses if you have unsaved changes.
   - `-f`: deletes unsaved changes and any blocks in the way.
 - `/vcs changes [version|label]`\
-  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, light blue is changed. You can pick other colors in the settings. Saving a version hides the highlights.
+  Highlights what changed since that version, or since the version you last saved or loaded: green is added, red is removed, light blue is changed. You can pick other colors in the settings. The highlights update as you build, even if nothing had changed yet, unless you turn off **Live Changes** in the settings. Saving a version hides the highlights.
 - `/vcs changes off`\
   Hides the highlights.
 - `/vcs preview <version|label>`\
@@ -139,6 +139,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
   "showSelectionBox": true,
   "changesOpacity": 75,
   "changesOnTop": false,
+  "liveChanges": true,
   "addedColor": "#4CE05A",
   "removedColor": "#F04A4A",
   "changedColor": "#7FAEFF"
@@ -154,6 +155,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
 | `showSelectionBox` | Whether the selected build is outlined. `true` by default. The green outline of a previewed version shows either way. |
 | `changesOpacity` | How solid the highlighted changes look, in percent. 10 to 100, 75 by default. |
 | `changesOnTop` | Whether highlighted changes show through the blocks in front of them. `false` by default. |
+| `liveChanges` | Whether highlighted changes update as blocks change, by you, other players or redstone. `true` by default. Turned on, it works from the next time you show changes. |
 | `addedColor`, `removedColor`, `changedColor` | Colors of added, removed and changed blocks when you show changes, as `#RRGGBB`. Green, red and light blue by default. In game, click a color to pick another. |
 
 The file is read again every time you join a world or server, so an edit takes hold without restarting the game. A file that cannot be read is logged and ignored, leaving the settings as they were. A file missing some of these settings, or holding ones older versions of the mod wrote, is written out again with exactly these settings, keeping the values it gave.
@@ -238,7 +240,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 - /vcs tag latest 1.0.0 should be possible and autocomplete latest. /vcs tag 1.0.0 should tag head by default
 - Archiving versions of builds so that they are not shown in lists
-- When modifying build, update diff in real time, but do not lag the client too much
 - Disable sounds in test client so that I don't get jumpscared. Also make it creative mode and spanw player as flying not falling if he's in midair
 - Render label of the build on the nearest edge to the player. This way labels of the big builds will be seen better.
 - /vcs off command to turn off diff and preview

@@ -43,6 +43,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final OptionInstance<Boolean> showSelectionBox;
 	private final OptionInstance<Integer> changesOpacity;
 	private final OptionInstance<Boolean> changesOnTop;
+	private final OptionInstance<Boolean> liveChanges;
 	private final OptionInstance<Integer> rotationSpeed;
 	private final OptionInstance<Integer> cellSize;
 	private final OptionInstance<Integer> autoDownloadLimit;
@@ -67,6 +68,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			initial.changesOpacity(), value -> {});
 		changesOnTop = OptionInstance.createBoolean("options.mcvcs.changes_on_top",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.changes_on_top.tooltip")), initial.changesOnTop());
+		liveChanges = OptionInstance.createBoolean("options.mcvcs.live_changes",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.live_changes.tooltip")), initial.liveChanges());
 		rotationSpeed = new OptionInstance<>("options.mcvcs.rotation_speed",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.rotation_speed.tooltip")),
 			(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.mcvcs.rotation_speed.value", value)),
@@ -93,7 +96,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			return;
 		}
 		list.addHeader(Component.translatable("options.mcvcs.world"));
-		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop);
+		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop, liveChanges);
 		list.addHeader(Component.translatable("options.mcvcs.colors"));
 		List<AbstractWidget> buttons = new ArrayList<>();
 		for (ChangeKind kind : ChangeKind.values()) {
@@ -185,7 +188,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		// The slider shows whole degrees; one left where it started keeps the fraction the file may have given.
 		double speed = rotationSpeed.get() == Math.round(initial.rotationSpeed()) ? initial.rotationSpeed() : rotationSpeed.get();
 		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get(),
-			colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
+			liveChanges.get(), colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
 	}
 
 	/** Where the toggle for {@link ClientConfig.Settings#showLabels} is laid out now, for tests to click; null if nowhere. */
