@@ -111,6 +111,17 @@ public class VcsLiveDiffGameTest extends VcsGameTest {
 			runCommand(context, "vcs changes");
 			waitForChanges(context, "the gold block after asking again", changes -> changes.size() == 4 && changes.get(first) == ChangeKind.CHANGED);
 
+				// Shown with live changes off, then switched on: what was built meanwhile catches up, and later blocks follow.
+				setBlock(singleplayer, first, Blocks.STONE.defaultBlockState());
+				context.waitTicks(10);
+				if (changes(context).size() != 4) {
+					throw new AssertionError("Expected the highlight to stay at 4 changes with live changes off but got " + changes(context));
+				}
+				context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(true)));
+				waitForChanges(context, "the stone block put back after switching live on", changes -> changes.size() == 3 && !changes.containsKey(first));
+				setBlock(singleplayer, first, Blocks.GOLD_BLOCK.defaultBlockState());
+				waitForChanges(context, "the gold block again with live on", changes -> changes.size() == 4 && changes.get(first) == ChangeKind.CHANGED);
+
 			runCommand(context, "vcs changes off");
 			context.waitFor(client -> DiffManager.active() == null);
 		} finally {

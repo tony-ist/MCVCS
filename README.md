@@ -235,6 +235,8 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Integrate with discord uploader to upload mcvcs build via discord
 - Rename placement in overlay and command
 - Undo save
+- V to deselect selected build for convenience
+- Stop spamming chat with useless messages
 
 ### Nice to have
 

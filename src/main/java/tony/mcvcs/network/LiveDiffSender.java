@@ -39,11 +39,11 @@ import tony.mcvcs.diff.BlockChange;
 import tony.mcvcs.diff.BuildDiff;
 
 /**
- * Keeps a highlighted diff up to date while it is shown. For every player whose client asked for it, see
- * {@link DiffLivePayload}, and who has a diff highlighted, the blocks inside its box are watched: any block set there,
- * by a player, redstone or anything else, and any block entity whose data changes, is compared against the version
- * again at the end of the tick, and whatever the client does not know yet goes out in a {@link DiffUpdatePayload}.
- * Nothing is watched or sent while no diff is highlighted.
+ * Keeps a highlighted diff up to date while it is shown. For every player who has a diff highlighted, the blocks
+ * inside its box are watched: any block set there, by a player, redstone or anything else, and any block entity whose
+ * data changes, is compared against the version again at the end of the tick, and, if their client asked for it, see
+ * {@link DiffLivePayload}, whatever it does not know yet goes out in a {@link DiffUpdatePayload}. Nothing is watched
+ * or sent while no diff is highlighted.
  * <p>
  * The hooks in {@code LevelChunkMixin} and {@code LevelMixin} report every block change; they cost one field read
  * while no diff is live. Only touched on the server thread.
@@ -79,22 +79,23 @@ public final class LiveDiffSender {
 		return WANTED.contains(player.getUUID());
 	}
 
+	/**
+	 * Switched off, the highlight stays as it is, but the box is still watched: switched back on, what changed
+	 * meanwhile goes out at the next flush.
+	 */
 	private static void setWanted(ServerPlayer player, boolean enabled) {
 		if (enabled) {
 			WANTED.add(player.getUUID());
 		} else {
 			WANTED.remove(player.getUUID());
-			// The highlight stays as it is, just no longer updated.
-			stop(player);
 		}
 	}
 
-	/** Starts watching {@code diff}'s box for {@code player} if they want live changes, replacing what was watched before. */
+	/**
+	 * Starts watching {@code diff}'s box for {@code player}, replacing what was watched before. Updates are sent only
+	 * while they want live changes.
+	 */
 	static void start(ServerPlayer player, ResourceKey<Level> dimension, BoxSnapshot from, BuildDiff diff) {
-		if (!wanted(player)) {
-			stop(player);
-			return;
-		}
 		SESSIONS.put(player.getUUID(), new Session(dimension, from, diff));
 		running = true;
 	}
@@ -125,7 +126,8 @@ public final class LiveDiffSender {
 		while (sessions.hasNext()) {
 			Map.Entry<UUID, Session> entry = sessions.next();
 			Session session = entry.getValue();
-			if (session.dirty.isEmpty()) {
+			// Blocks set while live changes are off pile up until they are switched on again.
+			if (session.dirty.isEmpty() || !WANTED.contains(entry.getKey())) {
 				continue;
 			}
 			ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
