@@ -230,18 +230,20 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world 
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
-- Local history: store sequential block changes for each build that are uncommited
-- Remote repository to upload/download builds from
+- Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - Integrate with discord uploader to upload mcvcs build via discord
 - Rename placement in overlay and command
-- Undo save
+- Undo save and place
 - V to deselect selected build for convenience
 - Stop spamming chat with useless messages
 - Place a build inside a build but dont track it 
-- Look at the build and press V is misleading when people look at not tracked build and press V
+- "Look at the build and press V" is misleading when people look at not tracked build and press V for the first time
+- "Removed Decoder5Hz/p2 and cleared its blocks; build Decoder5Hz keeps its 1 version" - rephrase removed copy of decoder, but not build
+
 
 ### Nice to have
 
+- Remote repository to upload/download builds from
 - /vcs tag latest 1.0.0 should be possible and autocomplete latest. /vcs tag 1.0.0 should tag head by default
 - Archiving versions of builds so that they are not shown in lists
 - Disable sounds in test client so that I don't get jumpscared. Also make it creative mode and spanw player as flying not falling if he's in midair
