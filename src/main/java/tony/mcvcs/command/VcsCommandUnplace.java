@@ -171,10 +171,10 @@ public final class VcsCommandUnplace {
 		// The placement is gone for every client, and for whoever had it selected.
 		BuildSync.broadcast(server);
 
-		source.sendSuccess(() -> Component.literal("Removed ").append(VcsMessages.placement(placement))
-			.append(keep ? ", leaving its blocks in the world" : " and cleared its blocks")
-			.append("; build ").append(VcsMessages.name(placement.build().name())).append(" keeps its " + placement.build().version()
-				+ (placement.build().version() == 1 ? " version" : " versions")), false);
+		source.sendSuccess(() -> Component.literal(keep ? "Stopped tracking a copy of " : "Removed a copy of ")
+			.append(VcsMessages.placement(placement))
+			.append("; build ").append(VcsMessages.name(placement.build().name()))
+			.append(keep ? " is unchanged" : " is not removed"), false);
 		return 1;
 	}
 

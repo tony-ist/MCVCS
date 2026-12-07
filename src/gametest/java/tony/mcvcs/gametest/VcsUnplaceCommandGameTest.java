@@ -96,7 +96,7 @@ public class VcsUnplaceCommandGameTest extends VcsGameTest {
 
 			// Confirming removes it and empties its box, and the build keeps its version on disk.
 			List<Component> removed = run(context, "vcs confirmUnplace");
-			assertOnlyMessage(removed, "Removed " + BUILD_NAME + "/" + CLEARED + " and cleared its blocks");
+			assertOnlyMessage(removed, "Removed a copy of " + BUILD_NAME + "/" + CLEARED + "; build " + BUILD_NAME + " is not removed");
 			assertPlacements(singleplayer, List.of(KEPT, Build.MAIN));
 			if (blockAt(singleplayer, cleared.min()) != Blocks.AIR.defaultBlockState()
 				|| blockAt(singleplayer, cleared.max()) != Blocks.AIR.defaultBlockState()) {
@@ -114,7 +114,7 @@ public class VcsUnplaceCommandGameTest extends VcsGameTest {
 			lookAt(context, kept.min(), kept.max());
 			screenshotLastFrame(context, "mcvcs-vcs-unplace");
 			List<Component> left = run(context, "vcs unplace " + VcsCommandUnplace.KEEP);
-			assertOnlyMessage(left, "Removed " + BUILD_NAME + "/" + KEPT + ", leaving its blocks in the world");
+			assertOnlyMessage(left, "Stopped tracking a copy of " + BUILD_NAME + "/" + KEPT + "; build " + BUILD_NAME + " is unchanged");
 			assertOnlyMessage(run(context, "vcs confirmUnplace"), "Nothing to confirm");
 			assertPlacements(singleplayer, List.of(Build.MAIN));
 			if (blockAt(singleplayer, kept.max()) != Blocks.GOLD_BLOCK.defaultBlockState()) {
@@ -135,7 +135,7 @@ public class VcsUnplaceCommandGameTest extends VcsGameTest {
 			runCommand(context, "vcs confirmPlace");
 			waitForSelection(context, BUILD_NAME + "/" + EMPTIED);
 			List<Component> emptied = run(context, "vcs unplace");
-			assertOnlyMessage(emptied, "Removed " + BUILD_NAME + "/" + EMPTIED + " and cleared its blocks");
+			assertOnlyMessage(emptied, "Removed a copy of " + BUILD_NAME + "/" + EMPTIED + "; build " + BUILD_NAME + " is not removed");
 			assertPlacements(singleplayer, List.of(Build.MAIN));
 			if (blockAt(singleplayer, kept.min()) != Blocks.AIR.defaultBlockState()
 				|| blockAt(singleplayer, kept.max()) != Blocks.AIR.defaultBlockState()) {
