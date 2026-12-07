@@ -27,8 +27,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * The select hotkey is listed under the game's key binds, selects the build under the crosshair, and leaves the
- * selection alone when there is none.
+ * The select hotkey is listed under the game's key binds, selects the build under the crosshair, deselects it when it
+ * is already selected, and leaves the selection alone when there is none.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsSelectHotkeyGameTest extends VcsGameTest {
@@ -73,11 +73,12 @@ public class VcsSelectHotkeyGameTest extends VcsGameTest {
 			context.waitTicks(5);
 			assertSelected(context, FIRST);
 
-			// Pressing the key on the build that is already selected keeps it selected.
+			// Pressing the key on the build that is already selected deselects it; pressing again selects it back.
 			lookAt(context, firstMin, firstMax);
 			context.getInput().pressKey(SelectHotkey.KEY);
-			context.waitTicks(5);
-			assertSelected(context, FIRST);
+			context.waitFor(client -> ClientPlacements.selected() == null);
+			context.getInput().pressKey(SelectHotkey.KEY);
+			waitForSelection(context, FIRST);
 
 			// The second build is behind the player's left shoulder, so turning to it and pressing selects it.
 			lookAt(context, secondMin, secondMax);

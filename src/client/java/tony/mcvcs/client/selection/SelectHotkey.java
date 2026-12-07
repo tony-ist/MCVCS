@@ -6,12 +6,10 @@ import java.util.Optional;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -31,7 +29,8 @@ import org.jspecify.annotations.Nullable;
  * Each press casts a ray from the player's eyes along their line of sight and takes the nearest placement whose box
  * it passes through, or the placement the player is standing in, which is nearer than anything else could be. The box
  * is what counts, not the blocks in it: looking through a doorway or over the wall of a build still hits its box, and
- * an empty region of the box is as good as a solid one. The selection itself is made by the server, so the client only
+ * an empty region of the box is as good as a solid one. Pressing it on the placement already selected deselects it,
+ * as {@code /vcs deselect} would. The selection itself is made by the server, so the client only
  * sends it the command; the reply, and the box being drawn, come back the same way as after typing the command.
  */
 public final class SelectHotkey {
@@ -70,14 +69,15 @@ public final class SelectHotkey {
 
 		ClientPlacement placement = lookedAt(ClientPlacements.all(), player.level().dimension(), player.getEyePosition(), player.getViewVector(1.0f), RANGE);
 		if (placement == null) {
-			player.sendOverlayMessage(Component.literal("Look at a build first"));
-			return;
-		}
-		if (placement.equals(ClientPlacements.selected())) {
-			player.sendOverlayMessage(name(placement).append(" is already selected"));
+			player.sendOverlayMessage(Component.literal("Look at an MCVCS build first"));
 			return;
 		}
 		// Sent as if typed, so the server checks the permission and answers in chat the way it does for the command.
+		if (placement.equals(ClientPlacements.selected())) {
+			// Pressing on the selected build toggles it off.
+			player.connection.sendCommand("vcs deselect");
+			return;
+		}
 		player.connection.sendCommand("vcs select " + placement.build() + " " + placement.placement());
 	}
 
@@ -113,10 +113,5 @@ public final class SelectHotkey {
 			}
 		}
 		return nearest;
-	}
-
-	/** A placement as it appears in chat: light blue, the same as the server's messages show it. */
-	private static MutableComponent name(ClientPlacement placement) {
-		return Component.literal(placement.label()).withStyle(ChatFormatting.AQUA);
 	}
 }

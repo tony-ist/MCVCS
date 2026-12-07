@@ -1,6 +1,6 @@
 {
 	"key.category.mcvcs.main": "MCVCS",
-	"key.mcvcs.select_looked_at": "Select Build You're Looking At",
+	"key.mcvcs.select_looked_at": "Select or Deselect Build You're Looking At",
 	"key.mcvcs.open_builds": "Open Builds",
 	"key.mcvcs.place_away": "Move Preview Away",
 	"key.mcvcs.place_closer": "Move Preview Closer",

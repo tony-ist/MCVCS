@@ -116,7 +116,7 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 
 ## Hotkeys
 
-With the mod on your client, pressing `V` **selects** the build you are looking at, the same as running `/vcs select` for it.
+With the mod on your client, pressing `V` **selects** the build you are looking at, the same as running `/vcs select` for it. Pressing it on the build already selected **deselects** it.
 
 Pressing `B` opens the **builds screen**, and pressing it again closes it.
 
@@ -228,7 +228,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 - Place a build inside a build but dont track it 
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
-- V to deselect selected build for convenience
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save and place
 - Stop spamming chat with useless messages
