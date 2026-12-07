@@ -75,7 +75,7 @@ public class VcsDeletePermissionGameTest extends VcsGameTest {
 				// In the overlay, Delete is greyed out and says why; clicking it opens nothing.
 				open(context);
 				clickButton(context, TOWER, BuildBrowserScreen.MORE);
-				Button delete = context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).buttonOf(BuildBrowserScreen.DELETE));
+				Button delete = context.computeOnClient(client -> ((BuildBrowserScreen) client.gui.screen()).buttonOf(BuildBrowserScreen.DELETE));
 				if (delete == null || delete.active) {
 					throw new AssertionError("Expected a greyed-out Delete in the menu but got " + delete);
 				}
@@ -85,7 +85,7 @@ public class VcsDeletePermissionGameTest extends VcsGameTest {
 				context.takeScreenshot("mcvcs-builds-overlay-delete-denied");
 				context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT);
 				context.waitTicks(5);
-				if (!context.computeOnClient(client -> client.screen instanceof BuildBrowserScreen)) {
+				if (!context.computeOnClient(client -> client.gui.screen() instanceof BuildBrowserScreen)) {
 					throw new AssertionError("Expected a greyed-out Delete to open nothing");
 				}
 				close(context);
@@ -98,7 +98,7 @@ public class VcsDeletePermissionGameTest extends VcsGameTest {
 			open(context);
 			clickButton(context, TOWER, BuildBrowserScreen.MORE);
 			boolean active = context.computeOnClient(client -> {
-				Button delete = ((BuildBrowserScreen) client.screen).buttonOf(BuildBrowserScreen.DELETE);
+				Button delete = ((BuildBrowserScreen) client.gui.screen()).buttonOf(BuildBrowserScreen.DELETE);
 				return delete != null && delete.active;
 			});
 			if (!active) {

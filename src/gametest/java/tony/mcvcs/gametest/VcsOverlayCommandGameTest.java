@@ -38,7 +38,7 @@ public class VcsOverlayCommandGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 
 			// Nothing selected: the handler hears the refusal, and chat stays empty.
 			clearChat(context);

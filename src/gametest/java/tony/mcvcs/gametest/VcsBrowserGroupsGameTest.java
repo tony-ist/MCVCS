@@ -126,7 +126,7 @@ public class VcsBrowserGroupsGameTest extends VcsGameTest {
 	}
 
 	private static void assertListed(ClientGameTestContext context, String name, boolean expected) {
-		boolean listed = context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).cellOf(name) != null);
+		boolean listed = context.computeOnClient(client -> ((BuildBrowserScreen) client.gui.screen()).cellOf(name) != null);
 		if (listed != expected) {
 			throw new AssertionError("Expected " + (expected ? "a cell" : "no cell") + " for " + name);
 		}

@@ -133,12 +133,12 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		if (list != null) {
 			list.applyUnsavedChanges();
 		}
-		client.setScreen(new ConfirmScreen(reset -> {
+		client.gui.setScreen(new ConfirmScreen(reset -> {
 			if (reset) {
 				ClientConfig.save(ClientConfig.Settings.DEFAULT);
-				client.setScreen(new ClientConfigScreen(lastScreen));
+				client.gui.setScreen(new ClientConfigScreen(lastScreen));
 			} else {
-				client.setScreen(this);
+				client.gui.setScreen(this);
 			}
 		}, Component.translatable("options.mcvcs.reset.title"), Component.translatable("options.mcvcs.reset.message"),
 			Component.translatable("options.mcvcs.reset.confirm"), CommonComponents.GUI_CANCEL));
@@ -161,7 +161,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		if (list != null) {
 			list.applyUnsavedChanges();
 		}
-		minecraft.setScreen(new ColorPickerScreen(this, colorName(kind), colors.get(kind), ClientConfig.Settings.defaultColor(kind),
+		minecraft.gui.setScreen(new ColorPickerScreen(this, colorName(kind), colors.get(kind), ClientConfig.Settings.defaultColor(kind),
 			rgb -> colors.put(kind, rgb)));
 	}
 

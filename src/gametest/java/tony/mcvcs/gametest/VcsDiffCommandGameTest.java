@@ -53,7 +53,7 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		// Before the world exists: the player is told their selection on join, so it must be gone by then.
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			// The highlight as shown, not kept up to date: that is VcsLiveDiffGameTest's.
 			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(false)));
 			context.waitTicks(2);
@@ -170,7 +170,7 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 			return diff != null && diff.name().startsWith(BUILD_NAME + "-shell") && DiffHighlightRenderer.drawn();
 		});
 		lookAt(context, min, max);
-		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 		context.waitTicks(2);
 		screenshotLastFrame(context, "mcvcs-vcs-diff-shell");
 	}

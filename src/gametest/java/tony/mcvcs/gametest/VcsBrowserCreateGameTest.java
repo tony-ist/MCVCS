@@ -55,23 +55,23 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 			context.getInput().typeChars("1bad");
 			context.getInput().pressKey(GLFW.GLFW_KEY_B);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen screen) || screen.canCreate())) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof CreateBuildScreen screen) || screen.canCreate())) {
 				throw new AssertionError("Expected the create window to stay open with Create greyed out for a name starting with a digit");
 			}
 			// With dashes for its spaces, the name is that of the hall but for case, so it is refused.
 			setField(context, "");
 			context.getInput().typeChars("Gametest browser HALL");
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen screen) || screen.canCreate())) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof CreateBuildScreen screen) || screen.canCreate())) {
 				throw new AssertionError("Expected Create greyed out for a name that becomes " + HALL);
 			}
 			clickWidget(context, CreateBuildScreen.CREATE);
 			context.waitTicks(20);
 			context.takeScreenshot("mcvcs-builds-overlay-create-taken");
-			context.runOnClient(client -> client.screen.setFocused(field(client)));
+			context.runOnClient(client -> client.gui.screen().setFocused(field(client)));
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen))) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof CreateBuildScreen))) {
 				throw new AssertionError("Expected Enter not to create a build whose name is taken");
 			}
 			setField(context, "");
@@ -79,7 +79,7 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 			screenshot(context, "mcvcs-builds-overlay-create");
 			// Unticked, it waits for one hit block.
 			clickWidget(context, CreateBuildScreen.CREATE);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> PendingClickHighlight.armed() && PendingClickHighlight.corner() == null);
 			assertActionBar(context, "Hit any block of your build to save it as " + NEW);
 
@@ -106,7 +106,7 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 			assertDraft(context, NEW_TYPED, false);
 			clickWidget(context, CreateBuildScreen.BOX);
 			clickWidget(context, CreateBuildScreen.CREATE);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitTicks(5);
 			assertActionBar(context, "Hit one corner of " + NEW);
 			// Typed, the command cancels it just the same.
@@ -144,7 +144,7 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 	private static void assertDraft(ClientGameTestContext context, String name, boolean box) {
 		context.runOnClient(client -> {
 			String value = field(client).getValue();
-			boolean ticked = client.screen.children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).findFirst().orElseThrow().selected();
+			boolean ticked = client.gui.screen().children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).findFirst().orElseThrow().selected();
 			if (!value.equals(name) || ticked != box) {
 				throw new AssertionError("Expected the create window to show '" + name + "' with the box " + (box ? "ticked" : "unticked")
 					+ " but it shows '" + value + "' with the box " + (ticked ? "ticked" : "unticked"));
@@ -155,9 +155,9 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 	/** Clicks the button or checkbox labelled {@code label} in the create window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof CreateBuildScreen screen ? screen.widgetOf(label) : null;
+			ScreenRectangle found = client.gui.screen() instanceof CreateBuildScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found;
 		});

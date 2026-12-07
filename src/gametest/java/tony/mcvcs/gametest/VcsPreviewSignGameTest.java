@@ -74,7 +74,7 @@ public class VcsPreviewSignGameTest extends VcsGameTest {
 		BlockPos start = playerPos(singleplayer);
 		BlockPos block = start.offset(4, 3, 4);
 		BlockPos sign = block.south();
-		setBlock(singleplayer, block, Blocks.WHITE_CONCRETE.defaultBlockState());
+		setBlock(singleplayer, block, Blocks.CONCRETE.pick(DyeColor.WHITE).defaultBlockState());
 		setBlock(singleplayer, sign, Blocks.WARPED_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH));
 		singleplayer.getServer().runOnServer(server -> {
 			SignText text = new SignText().setColor(DyeColor.RED).setHasGlowingText(true);
@@ -116,7 +116,7 @@ public class VcsPreviewSignGameTest extends VcsGameTest {
 		teleport(singleplayer, box.max().offset(0, -1, 3));
 		context.waitTicks(2);
 		lookAt(context, box.min(), box.max());
-		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 		context.waitTicks(10);
 		// Only the middle of the screen, where the copy is: the build itself stands in the distance below.
 		ScreenRectangle middle = context.computeOnClient(client -> {
@@ -170,8 +170,8 @@ public class VcsPreviewSignGameTest extends VcsGameTest {
 	/** A screenshot without chat, taken once the world's chunks are drawn as they are now. */
 	private static Path screenshotWorld(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name) {
 		context.waitTicks(5);
-		singleplayer.getClientLevel().waitForChunksRender();
-		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		singleplayer.getConnection().waitForChunksRender();
+		context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 		context.waitTicks(5);
 		return screenshotLastFrame(context, name);
 	}

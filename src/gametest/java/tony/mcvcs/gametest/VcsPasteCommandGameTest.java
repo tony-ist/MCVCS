@@ -52,7 +52,7 @@ public class VcsPasteCommandGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			// The paste lands below the player's feet, so they spectate to stay put.
 			runCommand(context, "gamemode spectator");
 			BlockPos start = playerPos(singleplayer);

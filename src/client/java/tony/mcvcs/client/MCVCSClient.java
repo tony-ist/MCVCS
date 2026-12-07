@@ -53,6 +53,6 @@ public class MCVCSClient implements ClientModInitializer {
 		BuildBrowserKey.register();
 		VersionCheckClient.register();
 		OverlayCommandSender.register();
-		PictureInPictureRendererRegistry.register(context -> new BuildPreviewRenderer(context.bufferSource()));
+		PictureInPictureRendererRegistry.register(context -> new BuildPreviewRenderer());
 	}
 }

@@ -57,7 +57,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			screenshot(context, "mcvcs-builds-overlay-only-version");
 			// That version is picked already, so Enter places it.
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			waitForPlacing(context, HALL + "/p2", 1, false);
 			// While it is being placed, the overlay shows Confirm place in its top left corner and Cancel place right of it,
 			// which drops the copy and hides both.
@@ -78,7 +78,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			context.waitForScreen(VersionPickerScreen.class);
 			waitForAllVersions(context, TOWER);
 			// None is picked, so there is no button to go ahead with.
-			if (context.computeOnClient(client -> client.screen instanceof VersionPickerScreen screen && screen.widgetOf(VersionPickerScreen.PLACE) != null)) {
+			if (context.computeOnClient(client -> client.gui.screen() instanceof VersionPickerScreen screen && screen.widgetOf(VersionPickerScreen.PLACE) != null)) {
 				throw new AssertionError("Expected no Place button while there are several versions to pick from");
 			}
 			screenshot(context, "mcvcs-builds-overlay-versions");
@@ -90,7 +90,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			clickButton(context, TOWER, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
 			clickVersion(context, 1);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			waitForPlacing(context, TOWER + "/p2", 1, false);
 			// The copy hangs below the player's feet, so they look down at it.
 			context.runOnClient(client -> client.player.setXRot(90.0f));
@@ -106,11 +106,11 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
 			clickWidget(context, VersionPickerScreen.PASTE);
-			context.waitFor(client -> client.screen instanceof VersionPickerScreen screen
+			context.waitFor(client -> client.gui.screen() instanceof VersionPickerScreen screen
 				&& screen.widgetOf(VersionPickerScreen.PASTE) instanceof Checkbox checkbox && checkbox.selected());
 			screenshot(context, "mcvcs-builds-overlay-versions-paste");
 			clickWidget(context, VersionPickerScreen.PLACE);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			waitForPlacing(context, HALL, 1, true);
 			runCommand(context, "vcs cancelPlace");
 			context.waitFor(client -> PreviewManager.place() == null);
@@ -119,7 +119,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			open(context);
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
-			if (!context.computeOnClient(client -> client.screen instanceof VersionPickerScreen screen
+			if (!context.computeOnClient(client -> client.gui.screen() instanceof VersionPickerScreen screen
 				&& screen.widgetOf(VersionPickerScreen.PASTE) instanceof Checkbox checkbox && !checkbox.selected())) {
 				throw new AssertionError("Expected Overlapping paste to start unticked");
 			}
@@ -137,9 +137,9 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 	/** Clicks the button or checkbox labelled {@code label} in the version picker. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle box = context.computeOnClient(client -> {
-			AbstractWidget found = client.screen instanceof VersionPickerScreen screen ? screen.widgetOf(label) : null;
+			AbstractWidget found = client.gui.screen() instanceof VersionPickerScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found.getRectangle();
 		});
@@ -149,9 +149,9 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 	/** Clicks the cell of version {@code version} in the version picker. */
 	private static void clickVersion(ClientGameTestContext context, int version) {
 		ScreenRectangle cell = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof VersionPickerScreen screen ? screen.cellOf(version) : null;
+			ScreenRectangle found = client.gui.screen() instanceof VersionPickerScreen screen ? screen.cellOf(version) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a cell for v" + version + " on " + client.screen);
+				throw new AssertionError("Expected a cell for v" + version + " on " + client.gui.screen());
 			}
 			return found;
 		});

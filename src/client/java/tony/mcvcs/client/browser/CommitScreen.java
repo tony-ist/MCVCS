@@ -331,7 +331,7 @@ public final class CommitScreen extends Screen {
 	/** Closes the window and the overlay and runs {@code command}. */
 	private void closeAndRun(String command) {
 		if (minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		}
 		OverlayCommandSender.run(command);
 	}
@@ -380,7 +380,7 @@ public final class CommitScreen extends Screen {
 		}
 		// Typed into the tag field, the overlay's key is just a letter.
 		if (BuildBrowserKey.KEY.matches(event) && (tagField == null || !tagField.isFocused()) && minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 			return true;
 		}
 		return super.keyPressed(event);
@@ -390,7 +390,7 @@ public final class CommitScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (minecraft != null) {
-			minecraft.setScreen(parent);
+			minecraft.gui.setScreen(parent);
 		}
 	}
 

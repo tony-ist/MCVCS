@@ -344,7 +344,7 @@ public final class BuildBrowserScreen extends Screen {
 	/** Opens the window asking for a new build's name. */
 	private void openCreate() {
 		if (minecraft != null) {
-			minecraft.setScreen(new CreateBuildScreen(this));
+			minecraft.gui.setScreen(new CreateBuildScreen(this));
 		}
 	}
 
@@ -385,7 +385,7 @@ public final class BuildBrowserScreen extends Screen {
 		BuildSummary build = selectedBuild();
 		ClientPlacement selected = ClientPlacements.selected();
 		if (build != null && selected != null && minecraft != null) {
-			minecraft.setScreen(new CommitScreen(this, build, selected));
+			minecraft.gui.setScreen(new CommitScreen(this, build, selected));
 		}
 	}
 
@@ -394,7 +394,7 @@ public final class BuildBrowserScreen extends Screen {
 		BuildSummary build = selectedBuild();
 		ClientPlacement selected = ClientPlacements.selected();
 		if (build != null && selected != null && minecraft != null) {
-			minecraft.setScreen(new CheckoutScreen(this, build, selected));
+			minecraft.gui.setScreen(new CheckoutScreen(this, build, selected));
 		}
 	}
 
@@ -607,7 +607,7 @@ public final class BuildBrowserScreen extends Screen {
 		ClientPlacement selected = selectedBuild() == null ? null : ClientPlacements.selected();
 		closeHeaderMenu();
 		if (selected != null && minecraft != null) {
-			minecraft.setScreen(new UnplaceScreen(this, selected));
+			minecraft.gui.setScreen(new UnplaceScreen(this, selected));
 		}
 	}
 
@@ -624,7 +624,7 @@ public final class BuildBrowserScreen extends Screen {
 	private void openSettings() {
 		closeHeaderMenu();
 		if (minecraft != null) {
-			minecraft.setScreen(new ClientConfigScreen(this));
+			minecraft.gui.setScreen(new ClientConfigScreen(this));
 		}
 	}
 
@@ -809,7 +809,7 @@ public final class BuildBrowserScreen extends Screen {
 		BuildSummary build = menuFor;
 		closeMenu();
 		if (build != null && minecraft != null) {
-			minecraft.setScreen(new RenameBuildScreen(this, build));
+			minecraft.gui.setScreen(new RenameBuildScreen(this, build));
 		}
 	}
 
@@ -818,7 +818,7 @@ public final class BuildBrowserScreen extends Screen {
 		BuildSummary build = menuFor;
 		closeMenu();
 		if (build != null && minecraft != null) {
-			minecraft.setScreen(new LabelScreen(this, build));
+			minecraft.gui.setScreen(new LabelScreen(this, build));
 		}
 	}
 
@@ -827,7 +827,7 @@ public final class BuildBrowserScreen extends Screen {
 		BuildSummary build = menuFor;
 		closeMenu();
 		if (build != null && minecraft != null) {
-			minecraft.setScreen(new DeleteBuildScreen(this, build));
+			minecraft.gui.setScreen(new DeleteBuildScreen(this, build));
 		}
 	}
 
@@ -981,7 +981,7 @@ public final class BuildBrowserScreen extends Screen {
 			.sorted(Comparator.comparing(ClientPlacement::placement))
 			.toList();
 		if (placements.size() > 1) {
-			minecraft.setScreen(new PlacementPickerScreen(this, build.name(), action, placements));
+			minecraft.gui.setScreen(new PlacementPickerScreen(this, build.name(), action, placements));
 		} else if (placements.size() == 1) {
 			run(target -> action.commands(target.name(), placements.getFirst().placement()));
 		} else {
@@ -998,7 +998,7 @@ public final class BuildBrowserScreen extends Screen {
 		if (build == null || minecraft == null) {
 			return;
 		}
-		minecraft.setScreen(new VersionPickerScreen(this, build));
+		minecraft.gui.setScreen(new VersionPickerScreen(this, build));
 	}
 
 	/** Closes the overlay and runs the commands {@code commands} makes for the build the buttons are on, in order, as if typed. */

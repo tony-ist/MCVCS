@@ -65,7 +65,7 @@ public class VcsUndoCommandGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			ClientConfig.override(BrowserTestSupport.settings(0.0));
 			// The copies land below the player's feet, so they spectate to stay put.
 			runCommand(context, "gamemode spectator");

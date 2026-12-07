@@ -37,7 +37,11 @@ abstract class VcsGameTest implements FabricClientGameTest {
 	@Override
 	public final void runTest(ClientGameTestContext context) {
 		// Fabric only mutes music for game tests; mute everything so test runs are silent.
-		context.runOnClient(client -> client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0));		String name = getClass().getSimpleName();
+		context.runOnClient(client -> client.options.getSoundSourceOptionInstance(SoundSource.MASTER).set(0.0));
+		// Sections coming into view fade in over a moment, so a screenshot taken right after the camera moved would
+		// catch blocks half drawn.
+		context.runOnClient(client -> client.options.chunkSectionFadeInTime().set(0.0));
+		String name = getClass().getSimpleName();
 		if (SELECTED != null && !SELECTED.contains(name)) {
 			LOGGER.info("Skipping {}: not in -D{}={}", name, FILTER_PROPERTY, SELECTED);
 			return;

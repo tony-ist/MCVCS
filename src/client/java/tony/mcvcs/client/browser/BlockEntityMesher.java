@@ -5,33 +5,32 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
-import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.gizmos.DrawableGizmoPrimitives;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.state.level.QuadParticleRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
@@ -43,6 +42,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
@@ -61,7 +62,7 @@ import tony.mcvcs.client.preview.PreviewBlockEntities;
  * <p>
  * The renderers share their models with the ones drawing the world, so this runs on the render thread only.
  */
-final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource {
+final class BlockEntityMesher implements SubmitNodeCollector {
 	/** Block light and sky light both at 15. */
 	private static final int FULL_BRIGHT = 0xF000F0;
 	/**
@@ -151,20 +152,24 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	/** Where what is drawn with {@code renderType} goes; nowhere if the preview's pipelines could not draw it. */
-	@Override
-	public VertexConsumer getBuffer(RenderType renderType) {
+	private VertexConsumer buffer(RenderType renderType) {
 		Vertices existing = drawn.get(renderType);
 		if (existing != null) {
 			return existing;
 		}
 		// A font with one value per pixel, as a TrueType one, needs a shader of its own to be told from red.
-		if (renderType.mode() != VertexFormat.Mode.QUADS || renderType.pipeline() == RenderPipelines.TEXT_INTENSITY
-			|| !((RenderTypeAccessor) renderType).mcvcs$setup().getTextures().containsKey("Sampler0")) {
+		if (renderType.primitiveTopology() != PrimitiveTopology.QUADS || grayscaleText(renderType.pipeline())
+			|| ThumbnailMesh.texture(((RenderTypeAccessor) renderType).mcvcs$setup()) == null) {
 			return Nowhere.INSTANCE;
 		}
 		Vertices vertices = new Vertices();
 		drawn.put(renderType, vertices);
 		return vertices;
+	}
+
+	private static boolean grayscaleText(RenderPipeline pipeline) {
+		return pipeline == RenderPipelines.TEXT_GRAYSCALE || pipeline == RenderPipelines.TEXT_GRAYSCALE_POLYGON_OFFSET
+			|| pipeline == RenderPipelines.TEXT_GRAYSCALE_SEE_THROUGH;
 	}
 
 	@Override
@@ -175,23 +180,21 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	@Override
 	public <S> void submitModel(Model<? super S> model, S state, PoseStack poseStack, RenderType renderType, int lightCoords, int overlayCoords,
 								int tintedColor, @Nullable TextureAtlasSprite sprite, int outlineColor, ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay) {
-		VertexConsumer buffer = getBuffer(renderType);
+		VertexConsumer buffer = buffer(renderType);
 		model.setupAnim(state);
 		model.renderToBuffer(poseStack, sprite == null ? buffer : sprite.wrap(buffer), lightCoords, overlayCoords, tintedColor);
 	}
 
 	@Override
-	public void submitModelPart(ModelPart modelPart, PoseStack poseStack, RenderType renderType, int lightCoords, int overlayCoords,
-								@Nullable TextureAtlasSprite sprite, boolean sheeted, boolean hasFoil, int tintedColor,
-								ModelFeatureRenderer.@Nullable CrumblingOverlay crumblingOverlay, int outlineColor) {
-		VertexConsumer buffer = getBuffer(renderType);
-		modelPart.render(poseStack, sprite == null ? buffer : sprite.wrap(buffer), lightCoords, overlayCoords, tintedColor);
-	}
-
-	@Override
 	public void submitText(PoseStack poseStack, float x, float y, FormattedCharSequence string, boolean dropShadow, Font.DisplayMode displayMode,
 						   int lightCoords, int color, int backgroundColor, int outlineColor) {
-		Minecraft.getInstance().font.drawInBatch(string, x, y, color, dropShadow, poseStack.last().pose(), this, displayMode, backgroundColor, lightCoords);
+		Matrix4f pose = new Matrix4f(poseStack.last().pose());
+		Minecraft.getInstance().font.prepareText(string, x, y, color, dropShadow, false, backgroundColor).visit(new Font.GlyphVisitor() {
+			@Override
+			public void acceptRenderable(TextRenderable renderable) {
+				renderable.render(pose, buffer(renderable.renderType(displayMode)), lightCoords, false);
+			}
+		});
 	}
 
 	@Override
@@ -199,8 +202,7 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	@Override
-	public void submitNameTag(PoseStack poseStack, @Nullable Vec3 nameTagAttachment, int offset, Component name, boolean seeThrough, int lightCoords,
-							  double distanceToCameraSq, CameraRenderState camera) {
+	public void submitNameTag(PoseStack poseStack, @Nullable Vec3 nameTagAttachment, int offset, Component name, boolean seeThrough, int lightCoords, CameraRenderState camera) {
 	}
 
 	@Override
@@ -212,7 +214,7 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	@Override
-	public void submitMovingBlock(PoseStack poseStack, MovingBlockRenderState movingBlockRenderState) {
+	public void submitMovingBlock(PoseStack poseStack, MovingBlockRenderState movingBlockRenderState, int outlineColor) {
 	}
 
 	@Override
@@ -221,7 +223,11 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	@Override
-	public void submitBreakingBlockModel(PoseStack poseStack, BlockStateModel model, long seed, int progress) {
+	public void submitBreakingBlockModel(PoseStack poseStack, List<BlockStateModelPart> parts, int progress) {
+	}
+
+	@Override
+	public void submitShapeOutline(PoseStack poseStack, VoxelShape shape, RenderType renderType, int color, float width, boolean afterTerrain) {
 	}
 
 	@Override
@@ -234,7 +240,11 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	@Override
-	public void submitParticleGroup(SubmitNodeCollector.ParticleGroupRenderer particleGroupRenderer) {
+	public void submitQuadParticleGroup(QuadParticleRenderState particles) {
+	}
+
+	@Override
+	public void submitGizmoPrimitives(DrawableGizmoPrimitives.Group group, CameraRenderState camera, boolean onTop) {
 	}
 
 	/**
@@ -243,7 +253,7 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	 */
 	private final class Vertices implements VertexConsumer, AutoCloseable {
 		private final ByteBufferBuilder buffer = new ByteBufferBuilder(DefaultVertexFormat.BLOCK.getVertexSize() * 4 * 64);
-		private final BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+		private final BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
 		/** Whether the fields below hold a vertex not written yet; what it is made of arrives call by call. */
 		private boolean pending;
 		private float x;

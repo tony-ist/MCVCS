@@ -12,7 +12,7 @@ With the mod on your client you also get outlines and names over your builds, pr
 
 ## Requirements
 
-- Minecraft 26.1.2 with Fabric Loader and Fabric API
+- Minecraft 26.2 with Fabric Loader and Fabric API
 - Cheats turned on (operator permission) to use the mod
 
 On a server, players need op level 2 to use the mod, and deleting builds needs op level 3 or higher. To let players do everything except delete, set `op-permission-level=2` in `server.properties` before giving them op, and set `"level": 4` for your admins in `ops.json`.

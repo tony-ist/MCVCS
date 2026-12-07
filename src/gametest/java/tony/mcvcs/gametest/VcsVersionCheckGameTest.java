@@ -15,9 +15,9 @@ public class VcsVersionCheckGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		// Not closed: the disconnect below already leaves the world, which closing it would refuse.
 		TestSingleplayerContext singleplayer = context.worldBuilder().create();
-		singleplayer.getClientLevel().waitForChunksRender();
+		singleplayer.getConnection().waitForChunksRender();
 		context.waitTicks(5);
-		if (!context.computeOnClient(client -> client.player != null && client.screen == null)) {
+		if (!context.computeOnClient(client -> client.player != null && client.gui.screen() == null)) {
 			singleplayer.close();
 			throw new AssertionError("Expected to stay in the world with matching versions");
 		}
@@ -25,14 +25,14 @@ public class VcsVersionCheckGameTest extends VcsGameTest {
 		context.runOnClient(client -> ClientPlayNetworking.send(new ModVersionPayload("0.0.1-other")));
 		context.waitForScreen(DisconnectedScreen.class);
 		String expected = VersionCheck.mismatch(VersionCheck.version(), "0.0.1-other").getString();
-		String shown = context.computeOnClient(client -> screenText(client.screen));
+		String shown = context.computeOnClient(client -> screenText(client.gui.screen()));
 		if (!shown.contains(expected)) {
 			throw new AssertionError("Expected the disconnect screen to say '" + expected + "' but it says " + shown);
 		}
 		context.waitTicks(2);
 		context.takeScreenshot("mcvcs-version-mismatch");
 		// Back to the title screen, where the next test expects to start.
-		context.runOnClient(client -> client.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
+		context.runOnClient(client -> client.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen()));
 	}
 
 	/** Every piece of text the screen shows: its title and the text of its widgets. */

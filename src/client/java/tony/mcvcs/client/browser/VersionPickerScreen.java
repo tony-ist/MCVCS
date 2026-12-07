@@ -111,7 +111,7 @@ public final class VersionPickerScreen extends VersionGridScreen {
 	@Override
 	protected void clicked(BuildSummary.Version version) {
 		if (minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		}
 		OverlayCommandSender.run(placeCommand(build, version, paste));
 	}

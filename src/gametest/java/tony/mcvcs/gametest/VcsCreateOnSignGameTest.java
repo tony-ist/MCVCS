@@ -44,7 +44,7 @@ public class VcsCreateOnSignGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			runCommand(context, "gamemode creative");
 
 			// In front of the player a stone with a sign on its near side, and to the right a stone with a sign on top.

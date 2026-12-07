@@ -193,7 +193,7 @@ public final class PlacementPickerScreen extends Screen {
 	/** Closes the window and the overlay and runs the commands for {@code placement}. */
 	private void run(ClientPlacement placement) {
 		if (minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		}
 		for (String command : action.commands(build, placement.placement())) {
 			OverlayCommandSender.run(command);
@@ -204,14 +204,14 @@ public final class PlacementPickerScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (minecraft != null) {
-			minecraft.setScreen(parent);
+			minecraft.gui.setScreen(parent);
 		}
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (BuildBrowserKey.KEY.matches(event) && minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 			return true;
 		}
 		return super.keyPressed(event);

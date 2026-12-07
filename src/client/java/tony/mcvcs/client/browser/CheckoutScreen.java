@@ -237,7 +237,7 @@ public final class CheckoutScreen extends VersionGridScreen {
 
 	private void closeAndRun(String command) {
 		if (minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 		}
 		OverlayCommandSender.run(command);
 	}

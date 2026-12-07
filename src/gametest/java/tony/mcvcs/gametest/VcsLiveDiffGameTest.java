@@ -42,7 +42,7 @@ public class VcsLiveDiffGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(true)));
 
 			// v1: a 3x2x2 stone box with an unlit lamp in the top north-east corner and an empty barrel in the bottom
@@ -93,7 +93,7 @@ public class VcsLiveDiffGameTest extends VcsGameTest {
 			}
 			context.waitFor(client -> DiffHighlightRenderer.drawn());
 			lookAt(context, min, max);
-			context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+			context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 			context.waitTicks(2);
 			screenshotLastFrame(context, "mcvcs-live-diff");
 

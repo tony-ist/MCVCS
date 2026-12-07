@@ -66,7 +66,7 @@ public final class OverlayCommandSender {
 	public static void showInChat(OverlayCommandResultPayload result) {
 		Minecraft client = Minecraft.getInstance();
 		for (Component message : result.messages()) {
-			client.getChatListener().handleSystemMessage(message, true);
+			client.gui.chatListener().handleSystemMessage(message, true);
 		}
 	}
 }

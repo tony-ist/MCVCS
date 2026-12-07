@@ -4,9 +4,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.ProjectionMatrixBuffer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -32,10 +32,6 @@ public final class BuildPreviewRenderer extends PictureInPictureRenderer<BuildPr
 	/** What the texture shows now, so a preview that has not turned since is not drawn again. */
 	private @Nullable BuildPreviewRenderState drawn;
 
-	public BuildPreviewRenderer(MultiBufferSource.BufferSource bufferSource) {
-		super(bufferSource);
-	}
-
 	@Override
 	public Class<BuildPreviewRenderState> getRenderStateClass() {
 		return BuildPreviewRenderState.class;
@@ -47,7 +43,7 @@ public final class BuildPreviewRenderer extends PictureInPictureRenderer<BuildPr
 	}
 
 	@Override
-	protected void renderToTexture(BuildPreviewRenderState state, PoseStack poseStack) {
+	protected void renderToTexture(BuildPreviewRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector) {
 		GpuTextureView color = RenderSystem.outputColorTextureOverride;
 		if (color == null) {
 			return;

@@ -54,7 +54,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 			setField(context, "first");
 			context.getInput().pressKey(GLFW.GLFW_KEY_B);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof LabelScreen))) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof LabelScreen))) {
 				throw new AssertionError("Expected B typed into the label field to leave the window open");
 			}
 			setField(context, "first");
@@ -122,7 +122,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 	}
 
 	private static void assertCanSave(ClientGameTestContext context, boolean expected) {
-		boolean actual = context.computeOnClient(client -> ((LabelScreen) client.screen).canPressSave());
+		boolean actual = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).canPressSave());
 		if (actual != expected) {
 			throw new AssertionError("Expected " + LabelScreen.SAVE + " to be " + (expected ? "pressable" : "greyed out"));
 		}
@@ -130,7 +130,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 
 	/** Clicks the cell of version {@code version} in the label window. */
 	private static void clickVersion(ClientGameTestContext context, int version) {
-		ScreenRectangle cell = context.computeOnClient(client -> ((LabelScreen) client.screen).cellOf(version));
+		ScreenRectangle cell = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).cellOf(version));
 		clickCentre(context, cell);
 	}
 
@@ -149,12 +149,12 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 
 	/** Waits until the label window shows exactly the labels {@code tags} under its grid. */
 	private static void waitForChips(ClientGameTestContext context, String... tags) {
-		context.waitFor(client -> client.screen instanceof LabelScreen screen && screen.chipLabels().equals(List.of(tags)));
+		context.waitFor(client -> client.gui.screen() instanceof LabelScreen screen && screen.chipLabels().equals(List.of(tags)));
 	}
 
 	/** Clicks the × beside {@code tag} in the label window. */
 	private static void clickRemove(ClientGameTestContext context, String tag) {
-		ScreenRectangle button = context.computeOnClient(client -> ((LabelScreen) client.screen).removeButtonOf(tag));
+		ScreenRectangle button = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).removeButtonOf(tag));
 		if (button == null) {
 			throw new AssertionError("Expected a remove button for " + tag);
 		}
@@ -163,7 +163,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 
 	/** Clicks the button labelled {@code label} in the label window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
-		ScreenRectangle widget = context.computeOnClient(client -> ((LabelScreen) client.screen).widgetOf(label));
+		ScreenRectangle widget = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).widgetOf(label));
 		clickCentre(context, widget);
 	}
 }

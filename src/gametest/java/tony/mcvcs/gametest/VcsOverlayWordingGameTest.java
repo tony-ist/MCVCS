@@ -42,7 +42,7 @@ public class VcsOverlayWordingGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 
 			// A 2x2x2 stone cube in the air.
 			BlockPos min = playerPos(singleplayer).offset(4, 3, 4);
@@ -104,7 +104,7 @@ public class VcsOverlayWordingGameTest extends VcsGameTest {
 
 			// Typed, the same replies keep naming commands, with the keys still named by the client. Shown in chat last, for
 			// the screenshot, next to the overlay's.
-			context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+			context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 			context.runOnClient(client -> OverlayCommandSender.run("vcs place " + BUILD_NAME));
 			context.waitTicks(5);
 			runCommand(context, "vcs place " + BUILD_NAME);

@@ -1,10 +1,13 @@
 package tony.mcvcs.client.diff;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 
+import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
@@ -19,7 +22,6 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.fog.FogRenderer;
 import net.minecraft.core.BlockPos;
@@ -70,36 +72,44 @@ public final class DiffMesh implements AutoCloseable {
 	/** Fog that never starts: the lines' fog is worked out from their vertices, which are not relative to the camera. */
 	private static @Nullable GpuBuffer noFog;
 
-	private final @Nullable GpuBuffer fills;
-	private final int fillIndices;
-	private final @Nullable GpuBuffer lines;
-	private final int lineIndices;
+	/**
+	 * Most bytes of vertices one piece of a layer holds. A big diff is split into pieces this size, so it goes up to
+	 * the GPU a few pieces a frame instead of all in one, and each piece draws with a small index buffer.
+	 */
+	private static final int PIECE_BYTES = 4 * 1024 * 1024;
+	/** Most bytes of vertices put on the GPU in one frame, see {@link Upload}. */
+	private static final long UPLOAD_BYTES_PER_FRAME = 3L * PIECE_BYTES;
+
+	/** One piece of a layer on the GPU and how many indices draw it. */
+	private record Chunk(GpuBuffer vertices, int indices) {
+	}
+
+	private final List<Chunk> fills;
+	private final List<Chunk> lines;
 	private final BlockPos origin;
 	private final int[] colors;
 	private boolean closed;
 
-	private DiffMesh(@Nullable GpuBuffer fills, int fillIndices, @Nullable GpuBuffer lines, int lineIndices, BlockPos origin, int[] colors) {
+	private DiffMesh(List<Chunk> fills, List<Chunk> lines, BlockPos origin, int[] colors) {
 		this.fills = fills;
-		this.fillIndices = fillIndices;
 		this.lines = lines;
-		this.lineIndices = lineIndices;
 		this.origin = origin;
 		this.colors = colors;
 	}
 
+	/** One piece of a layer: vertices in memory of their own, whole primitives only, and how many indices draw them. */
+	public record Piece(ByteBuffer vertices, int indices) {
+	}
+
 	/**
-	 * The vertices of a shell, in memory of their own until {@link #upload} or {@link #free} releases them; null
-	 * buffers for a shell without faces or edges.
+	 * The vertices of a shell, in pieces of at most {@link #PIECE_BYTES}, in memory of their own until an
+	 * {@link Upload} or {@link #free} releases them; no pieces for a shell without faces or edges.
 	 */
-	public record Packed(BlockPos origin, int[] colors, @Nullable ByteBuffer fills, int fillIndices, @Nullable ByteBuffer lines, int lineIndices) {
+	public record Packed(BlockPos origin, int[] colors, List<Piece> fills, List<Piece> lines) {
 		/** Releases the vertices of a mesh that will never be uploaded. */
 		public void free() {
-			if (fills != null) {
-				MemoryUtil.memFree(fills);
-			}
-			if (lines != null) {
-				MemoryUtil.memFree(lines);
-			}
+			fills.forEach(piece -> MemoryUtil.memFree(piece.vertices()));
+			lines.forEach(piece -> MemoryUtil.memFree(piece.vertices()));
 		}
 	}
 
@@ -108,14 +118,12 @@ public final class DiffMesh implements AutoCloseable {
 	 * nothing of the client's, so it can run on any thread.
 	 */
 	public static Packed pack(DiffHighlights.Shell shell, BlockPos origin, int[] colors) {
-		ByteBuffer fills = null;
-		int fillIndices = 0;
-		ByteBuffer lines = null;
-		int lineIndices = 0;
+		List<Piece> fills = new ArrayList<>();
+		List<Piece> lines = new ArrayList<>();
 		try {
 			if (!shell.faces().isEmpty()) {
 				try (ByteBufferBuilder buffer = new ByteBufferBuilder(DefaultVertexFormat.POSITION_COLOR.getVertexSize() * 4 * shell.faces().size())) {
-					BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+					BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR);
 					for (DiffHighlights.Face face : shell.faces()) {
 						int color = fill(colors[face.kind().ordinal()]);
 						vertex(builder, face.a(), origin).setColor(color);
@@ -125,8 +133,7 @@ public final class DiffMesh implements AutoCloseable {
 					}
 					try (MeshData mesh = builder.build()) {
 						if (mesh != null) {
-							fills = copy(mesh);
-							fillIndices = mesh.drawState().indexCount();
+							split(mesh, fills);
 						}
 					}
 				}
@@ -134,45 +141,88 @@ public final class DiffMesh implements AutoCloseable {
 			if (!shell.edges().isEmpty()) {
 				// Each vertex of a line is stored twice, see BufferBuilder.
 				try (ByteBufferBuilder buffer = new ByteBufferBuilder(DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH.getVertexSize() * 4 * shell.edges().size())) {
-					BufferBuilder builder = new BufferBuilder(buffer, VertexFormat.Mode.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH);
+					BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.LINES, DefaultVertexFormat.POSITION_COLOR_NORMAL_LINE_WIDTH);
 					for (DiffHighlights.Edge edge : shell.edges()) {
 						line(builder, edge, origin, stroke(colors[edge.kind().ordinal()]));
 					}
 					try (MeshData mesh = builder.build()) {
 						if (mesh != null) {
-							lines = copy(mesh);
-							lineIndices = mesh.drawState().indexCount();
+							split(mesh, lines);
 						}
 					}
 				}
 			}
 		} catch (RuntimeException | Error e) {
-			new Packed(origin, colors, fills, fillIndices, lines, lineIndices).free();
+			new Packed(origin, colors, fills, lines).free();
 			throw e;
 		}
-		return new Packed(origin, colors.clone(), fills, fillIndices, lines, lineIndices);
+		return new Packed(origin, colors.clone(), List.copyOf(fills), List.copyOf(lines));
 	}
 
-	/** Puts {@code packed} on the GPU and frees the memory it was packed in. Render thread only. */
-	public static DiffMesh upload(Packed packed) {
-		GpuDevice device = RenderSystem.getDevice();
-		GpuBuffer fills = null;
-		GpuBuffer lines = null;
-		try {
-			ByteBuffer fillVertices = packed.fills();
-			ByteBuffer lineVertices = packed.lines();
-			if (fillVertices != null) {
-				fills = device.createBuffer(() -> "MCVCS changes fill", GpuBuffer.USAGE_VERTEX, fillVertices);
-			}
-			if (lineVertices != null) {
-				lines = device.createBuffer(() -> "MCVCS changes outline", GpuBuffer.USAGE_VERTEX, lineVertices);
-			}
-		} finally {
-			packed.free();
+	/** Starts putting {@code packed} on the GPU, see {@link Upload}. Render thread only. */
+	public static Upload upload(Packed packed) {
+		return new Upload(packed);
+	}
+
+	/**
+	 * A packed mesh on its way to the GPU, a few pieces each frame so that no frame takes long however big the diff.
+	 * Frees the memory of each piece as it goes up. Render thread only.
+	 */
+	public static final class Upload implements AutoCloseable {
+		private final Packed packed;
+		private final List<Chunk> fills = new ArrayList<>();
+		private final List<Chunk> lines = new ArrayList<>();
+		/** How many pieces, fills first and then lines, are up. */
+		private int done;
+		private boolean closed;
+
+		private Upload(Packed packed) {
+			this.packed = packed;
 		}
-		return new DiffMesh(fills, packed.fillIndices(), lines, packed.lineIndices(), packed.origin(), packed.colors());
-	}
 
+		/** Puts the next few pieces on the GPU, and answers the mesh once every piece is up, else null. */
+		public @Nullable DiffMesh step() {
+			if (closed) {
+				return null;
+			}
+			GpuDevice device = RenderSystem.getDevice();
+			int total = packed.fills().size() + packed.lines().size();
+			long sent = 0;
+			while (done < total && sent < UPLOAD_BYTES_PER_FRAME) {
+				boolean fill = done < packed.fills().size();
+				Piece piece = fill ? packed.fills().get(done) : packed.lines().get(done - packed.fills().size());
+				sent += piece.vertices().remaining();
+				try {
+					GpuBuffer vertices = device.createBuffer(() -> fill ? "MCVCS changes fill" : "MCVCS changes outline", GpuBuffer.USAGE_VERTEX, piece.vertices());
+					(fill ? fills : lines).add(new Chunk(vertices, piece.indices()));
+				} finally {
+					MemoryUtil.memFree(piece.vertices());
+					done++;
+				}
+			}
+			if (done < total) {
+				return null;
+			}
+			closed = true;
+			return new DiffMesh(List.copyOf(fills), List.copyOf(lines), packed.origin(), packed.colors());
+		}
+
+		/** Gives the upload up, freeing what went up and what did not. */
+		@Override
+		public void close() {
+			if (closed) {
+				return;
+			}
+			closed = true;
+			fills.forEach(chunk -> chunk.vertices().close());
+			lines.forEach(chunk -> chunk.vertices().close());
+			int total = packed.fills().size() + packed.lines().size();
+			for (int i = done; i < total; i++) {
+				Piece piece = i < packed.fills().size() ? packed.fills().get(i) : packed.lines().get(i - packed.fills().size());
+				MemoryUtil.memFree(piece.vertices());
+			}
+		}
+	}
 	/** The corner the vertices are relative to. */
 	public BlockPos origin() {
 		return origin;
@@ -193,30 +243,30 @@ public final class DiffMesh implements AutoCloseable {
 			return;
 		}
 		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
-			.writeTransform(modelView, new Vector4f(1.0f, 1.0f, 1.0f, opacity), new Vector3f(), new Matrix4f());
-		if (fills != null) {
-			drawLayer(onTop ? FILL_ON_TOP : RenderPipelines.DEBUG_FILLED_BOX, VertexFormat.Mode.QUADS, fills, fillIndices, transforms, false, color, depth);
+			.writeTransform(new Matrix4f(modelView), new Vector4f(1.0f, 1.0f, 1.0f, opacity), new Vector3f(), new Matrix4f());
+		for (Chunk chunk : fills) {
+			drawLayer(onTop ? FILL_ON_TOP : RenderPipelines.DEBUG_FILLED_BOX, PrimitiveTopology.QUADS, chunk, transforms, false, color, depth);
 		}
-		if (lines != null) {
-			drawLayer(onTop ? LINES_ON_TOP : RenderPipelines.LINES_TRANSLUCENT, VertexFormat.Mode.LINES, lines, lineIndices, transforms, true, color, depth);
+		for (Chunk chunk : lines) {
+			drawLayer(onTop ? LINES_ON_TOP : RenderPipelines.LINES_TRANSLUCENT, PrimitiveTopology.LINES, chunk, transforms, true, color, depth);
 		}
 	}
 
-	private static void drawLayer(RenderPipeline pipeline, VertexFormat.Mode mode, GpuBuffer vertices, int indexCount, GpuBufferSlice transforms,
+	private static void drawLayer(RenderPipeline pipeline, PrimitiveTopology topology, Chunk chunk, GpuBufferSlice transforms,
 								  boolean withoutFog, GpuTextureView color, GpuTextureView depth) {
-		RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(mode);
-		GpuBuffer indices = sequential.getBuffer(indexCount);
+		RenderSystem.AutoStorageIndexBuffer sequential = RenderSystem.getSequentialBuffer(topology);
+		GpuBuffer indices = sequential.getBuffer(chunk.indices());
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-			.createRenderPass(() -> "MCVCS changes", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
+			.createRenderPass(() -> "MCVCS changes", color, Optional.empty(), depth, OptionalDouble.empty())) {
 			pass.setPipeline(pipeline);
 			RenderSystem.bindDefaultUniforms(pass);
 			if (withoutFog) {
 				pass.setUniform("Fog", noFog());
 			}
 			pass.setUniform("DynamicTransforms", transforms);
-			pass.setVertexBuffer(0, vertices);
+			pass.setVertexBuffer(0, chunk.vertices().slice());
 			pass.setIndexBuffer(indices, sequential.type());
-			pass.drawIndexed(0, 0, indexCount, 1);
+			pass.drawIndexed(chunk.indices(), 1, 0, 0, 0);
 		}
 	}
 
@@ -268,24 +318,31 @@ public final class DiffMesh implements AutoCloseable {
 		}
 	}
 
-	/** What {@code mesh} holds, copied into memory of its own. */
-	private static ByteBuffer copy(MeshData mesh) {
+	/**
+	 * What {@code mesh} holds, copied into pieces of memory of their own of at most {@link #PIECE_BYTES}, each of whole
+	 * primitives of four vertices (a quad, or a line with each end stored twice), added to {@code pieces}.
+	 */
+	private static void split(MeshData mesh, List<Piece> pieces) {
 		ByteBuffer source = mesh.vertexBuffer();
-		ByteBuffer copy = MemoryUtil.memAlloc(source.remaining());
-		MemoryUtil.memCopy(source, copy);
-		return copy;
+		MeshData.DrawState state = mesh.drawState();
+		int primitiveBytes = 4 * state.format().getVertexSize();
+		int pieceBytes = Math.max(1, PIECE_BYTES / primitiveBytes) * primitiveBytes;
+		int start = source.position();
+		int end = source.limit();
+		for (int from = start; from < end; from += pieceBytes) {
+			int length = Math.min(pieceBytes, end - from);
+			ByteBuffer piece = MemoryUtil.memAlloc(length);
+			MemoryUtil.memCopy(MemoryUtil.memAddress(source, from - start), MemoryUtil.memAddress(piece), length);
+			pieces.add(new Piece(piece, state.primitiveTopology().indexCount(length / state.format().getVertexSize())));
+		}
 	}
 
 	@Override
 	public void close() {
 		if (!closed) {
 			closed = true;
-			if (fills != null) {
-				fills.close();
-			}
-			if (lines != null) {
-				lines.close();
-			}
+			fills.forEach(chunk -> chunk.vertices().close());
+			lines.forEach(chunk -> chunk.vertices().close());
 		}
 	}
 }

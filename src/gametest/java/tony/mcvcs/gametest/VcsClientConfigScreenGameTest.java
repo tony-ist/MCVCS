@@ -31,18 +31,18 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		try {
 			context.runOnClient(client -> ClientConfig.save(ClientConfig.Settings.DEFAULT));
-			context.runOnClient(client -> client.setScreen(new ClientConfigScreen(client.screen)));
+			context.runOnClient(client -> client.gui.setScreen(new ClientConfigScreen(client.gui.screen())));
 			context.waitForScreen(ClientConfigScreen.class);
 			context.takeScreenshot("mcvcs-config-screen");
 
 			// Labels off: the screen shows it at once, the game only once the screen is closed.
-			ScreenRectangle labels = context.computeOnClient(client -> ((ClientConfigScreen) client.screen).showLabelsButton());
+			ScreenRectangle labels = context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).showLabelsButton());
 			if (labels == null) {
 				throw new AssertionError("Expected a Build Labels toggle on the settings screen");
 			}
 			clickAt(context, labels.left() + labels.width() / 2.0, labels.top() + labels.height() / 2.0);
 			context.runOnClient(client -> {
-				if (((ClientConfigScreen) client.screen).settings().showLabels()) {
+				if (((ClientConfigScreen) client.gui.screen()).settings().showLabels()) {
 					throw new AssertionError("Expected Build Labels to be off after clicking it");
 				}
 				if (!ClientConfig.settings().showLabels()) {
@@ -53,36 +53,36 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 
 			// The Changed color opens the picker, starting at light blue; a ready-made color and Done bring it back here.
 			int orange = ColorPickerScreen.PRESETS.indexOf(ORANGE);
-			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).colorButton(ChangeKind.CHANGED)));
+			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).colorButton(ChangeKind.CHANGED)));
 			context.waitForScreen(ColorPickerScreen.class);
 			context.runOnClient(client -> {
-				int color = ((ColorPickerScreen) client.screen).color();
+				int color = ((ColorPickerScreen) client.gui.screen()).color();
 				if (color != ClientConfig.DEFAULT_CHANGED_COLOR) {
 					throw new AssertionError("Expected the picker to start at " + ClientConfig.formatColor(ClientConfig.DEFAULT_CHANGED_COLOR) + " but got " + ClientConfig.formatColor(color));
 				}
 			});
 			context.takeScreenshot("mcvcs-color-picker");
 			// A click in the square picks a color off it; then the ready-made orange replaces it.
-			ScreenRectangle square = context.computeOnClient(client -> ((ColorPickerScreen) client.screen).squareArea());
+			ScreenRectangle square = context.computeOnClient(client -> ((ColorPickerScreen) client.gui.screen()).squareArea());
 			clickAt(context, square.left() + square.width() * 0.8, square.top() + square.height() * 0.2);
 			context.runOnClient(client -> {
-				if (((ColorPickerScreen) client.screen).color() == ClientConfig.DEFAULT_CHANGED_COLOR) {
+				if (((ColorPickerScreen) client.gui.screen()).color() == ClientConfig.DEFAULT_CHANGED_COLOR) {
 					throw new AssertionError("Expected a click in the square to change the color");
 				}
 			});
-			clickCenter(context, context.computeOnClient(client -> ((ColorPickerScreen) client.screen).presetArea(orange)));
+			clickCenter(context, context.computeOnClient(client -> ((ColorPickerScreen) client.gui.screen()).presetArea(orange)));
 			context.takeScreenshot("mcvcs-color-picker-orange");
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitForScreen(ClientConfigScreen.class);
 
 			// Escape drops what was picked: Added stays green.
-			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).colorButton(ChangeKind.ADDED)));
+			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).colorButton(ChangeKind.ADDED)));
 			context.waitForScreen(ColorPickerScreen.class);
-			clickCenter(context, context.computeOnClient(client -> ((ColorPickerScreen) client.screen).presetArea(orange)));
+			clickCenter(context, context.computeOnClient(client -> ((ColorPickerScreen) client.gui.screen()).presetArea(orange)));
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitForScreen(ClientConfigScreen.class);
 			context.runOnClient(client -> {
-				ClientConfigScreen screen = (ClientConfigScreen) client.screen;
+				ClientConfigScreen screen = (ClientConfigScreen) client.gui.screen();
 				if (screen.color(ChangeKind.CHANGED) != ORANGE || screen.color(ChangeKind.ADDED) != ClientConfig.DEFAULT_ADDED_COLOR) {
 					throw new AssertionError("Expected Changed orange and Added untouched but got " + ClientConfig.formatColor(screen.color(ChangeKind.CHANGED))
 						+ " and " + ClientConfig.formatColor(screen.color(ChangeKind.ADDED)));
@@ -96,10 +96,10 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 			// Groups are off to begin with; their toggle is at the bottom of the list.
 			context.getInput().scroll(-50);
 			context.waitTicks(2);
-			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).showGroupsButton()));
+			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).showGroupsButton()));
 			context.takeScreenshot("mcvcs-config-screen-groups-on");
 			context.runOnClient(client -> {
-				if (ClientConfig.settings().showGroups() || !((ClientConfigScreen) client.screen).settings().showGroups()) {
+				if (ClientConfig.settings().showGroups() || !((ClientConfigScreen) client.gui.screen()).settings().showGroups()) {
 					throw new AssertionError("Expected Group Builds to start off and be on after clicking it");
 				}
 			});
@@ -146,29 +146,29 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 		if (changed.equals(ClientConfig.Settings.DEFAULT)) {
 			throw new AssertionError("Expected changed settings to reset");
 		}
-		context.runOnClient(client -> client.setScreen(new ClientConfigScreen(client.screen)));
+		context.runOnClient(client -> client.gui.setScreen(new ClientConfigScreen(client.gui.screen())));
 		context.waitForScreen(ClientConfigScreen.class);
-		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).resetButton()));
+		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).resetButton()));
 		context.waitForScreen(ConfirmScreen.class);
 		context.takeScreenshot("mcvcs-config-reset-confirm");
-		clickCenter(context, context.computeOnClient(client -> buttonOf(client.screen, CommonComponents.GUI_CANCEL.getString())));
+		clickCenter(context, context.computeOnClient(client -> buttonOf(client.gui.screen(), CommonComponents.GUI_CANCEL.getString())));
 		context.waitForScreen(ClientConfigScreen.class);
 		context.runOnClient(client -> {
-			if (!((ClientConfigScreen) client.screen).settings().equals(changed) || !ClientConfig.settings().equals(changed)) {
+			if (!((ClientConfigScreen) client.gui.screen()).settings().equals(changed) || !ClientConfig.settings().equals(changed)) {
 				throw new AssertionError("Expected Cancel to keep the settings but got " + ClientConfig.settings());
 			}
 		});
 
-		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).resetButton()));
+		clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.gui.screen()).resetButton()));
 		context.waitForScreen(ConfirmScreen.class);
-		clickCenter(context, context.computeOnClient(client -> buttonOf(client.screen, "Reset")));
+		clickCenter(context, context.computeOnClient(client -> buttonOf(client.gui.screen(), "Reset")));
 		context.waitForScreen(ClientConfigScreen.class);
 		context.runOnClient(client -> {
 			if (!ClientConfig.settings().equals(ClientConfig.Settings.DEFAULT)) {
 				throw new AssertionError("Expected the defaults in force after Reset but got " + ClientConfig.settings());
 			}
-			if (!((ClientConfigScreen) client.screen).settings().equals(ClientConfig.Settings.DEFAULT)) {
-				throw new AssertionError("Expected the screen to show the defaults after Reset but got " + ((ClientConfigScreen) client.screen).settings());
+			if (!((ClientConfigScreen) client.gui.screen()).settings().equals(ClientConfig.Settings.DEFAULT)) {
+				throw new AssertionError("Expected the screen to show the defaults after Reset but got " + ((ClientConfigScreen) client.gui.screen()).settings());
 			}
 		});
 		context.takeScreenshot("mcvcs-config-reset-done");

@@ -41,7 +41,7 @@ public final class TurnAxisGizmo {
 		Vec3 center = aabb.getCenter();
 		Vec3 top = new Vec3(center.x, aabb.maxY, center.z);
 		Vec3 bottom = new Vec3(center.x, aabb.minY, center.z);
-		Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().position();
+		Vec3 eye = Minecraft.getInstance().gameRenderer.mainCamera().position();
 		double scale = Math.max(1.0, eye.distanceTo(top) / SCALE_DISTANCE);
 		Vec3 up = new Vec3(0, 1, 0);
 

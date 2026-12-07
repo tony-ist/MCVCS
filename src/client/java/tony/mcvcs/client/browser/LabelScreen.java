@@ -355,7 +355,7 @@ public final class LabelScreen extends VersionGridScreen {
 		if (fresh == null) {
 			onClose();
 		} else if (!fresh.equals(build)) {
-			minecraft.setScreen(new LabelScreen(parent, fresh, chosen == null ? null : chosen.version(), label, editing));
+			minecraft.gui.setScreen(new LabelScreen(parent, fresh, chosen == null ? null : chosen.version(), label, editing));
 		}
 	}
 

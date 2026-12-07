@@ -62,7 +62,7 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 	protected void run(ClientGameTestContext context) {
 		resetBuilds();
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
-			singleplayer.getClientLevel().waitForChunksRender();
+			singleplayer.getConnection().waitForChunksRender();
 			// Spectating, the player stays where they are put instead of falling onto the copy.
 			runCommand(context, "gamemode spectator");
 
@@ -124,7 +124,7 @@ public class VcsPlaceTurnGameTest extends VcsGameTest {
 			assertShowing(context, turned, clockwise);
 			context.waitFor(client -> PlacePreviewBlocks.drawn());
 			assertSettled(context);
-			context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+			context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
 			context.waitTicks(5);
 			screenshotLastFrame(context, "mcvcs-vcs-place-turned");
 

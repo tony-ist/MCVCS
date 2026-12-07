@@ -35,13 +35,13 @@ public final class BuildBrowserKey {
 
 	/** Opens the overlay, or says on the action bar why it cannot be opened on this server. */
 	public static void open(Minecraft client) {
-		if (client.player == null || client.screen != null) {
+		if (client.player == null || client.gui.screen() != null) {
 			return;
 		}
 		if (!BuildBrowser.serverSupported()) {
 			client.player.sendOverlayMessage(Component.literal("This server doesn't have MCVCS, or has an older version"));
 			return;
 		}
-		client.setScreen(new BuildBrowserScreen());
+		client.gui.setScreen(new BuildBrowserScreen());
 	}
 }
