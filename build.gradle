@@ -68,6 +68,9 @@ dependencies {
 	// Compile only: the mod runs without Mod Menu, which alone loads the "modmenu" entrypoint.
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 
+	// Compile only: the Sodium mixins (mcvcs.sodium.mixins.json) apply only when Sodium is installed.
+	clientCompileOnly "maven.modrinth:sodium:${project.sodium_version}"
+
 	// `gradlew runClientGameTest -Psodium=mc26.2-0.9.2-fabric` runs the client with Sodium, which replaces the game's
 	// chunk renderer, to check that what the mod draws in the world still shows. Never part of the built mod.
 	if (project.hasProperty("sodium")) {

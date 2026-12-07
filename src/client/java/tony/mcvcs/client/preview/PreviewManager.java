@@ -45,7 +45,9 @@ import org.jspecify.annotations.Nullable;
  * place of a placement's real blocks, and the copy a {@code /vcs place} is about to put down somewhere else in the
  * world. The version is drawn by the world's own chunk meshes: this answers the chunk mesher's lookups inside its
  * box, see {@link tony.mcvcs.client.mixin.RenderSectionRegionMixin}, and keeps the renderer from skipping that box's
- * sections as empty, see {@link tony.mcvcs.client.mixin.SectionOcclusionGraphMixin}. The copy is drawn by
+ * sections as empty, see {@link tony.mcvcs.client.mixin.SectionOcclusionGraphMixin}; under Sodium, which meshes chunks
+ * itself, {@link tony.mcvcs.client.mixin.sodium.LevelSliceMixin} and
+ * {@link tony.mcvcs.client.mixin.sodium.RenderSectionManagerMixin} do the same. The copy is drawn by
  * {@link tony.mcvcs.client.place.PlacePreviewBlocks}, apart from the chunks.
  * <p>
  * Packets and events are handled on the client thread; {@link #covering} runs on the section compile threads and only
@@ -122,8 +124,22 @@ public final class PreviewManager {
 	 * real world. Safe to call from any thread.
 	 */
 	public static @Nullable ClientPreview covering(ClientLevel level, BlockPos pos) {
+		return covering(level, pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	/** {@link #covering(ClientLevel, BlockPos)} by coordinates, for mesh builders that look blocks up without a position. */
+	public static @Nullable ClientPreview covering(ClientLevel level, int x, int y, int z) {
 		ClientPreview preview = active;
-		return preview != null && preview.covers(level.dimension(), pos) ? preview : null;
+		return preview != null && preview.box().contains(x, y, z) && preview.dimension().equals(level.dimension()) ? preview : null;
+	}
+
+	/**
+	 * Whether the version preview draws blocks in the chunk section at section coordinates {@code x, y, z} of
+	 * {@code level}, so the section must be meshed even when it is all air in the real world.
+	 */
+	public static boolean drawsIn(Level level, int x, int y, int z) {
+		ClientPreview preview = active;
+		return preview != null && preview.dimension().equals(level.dimension()) && touches(preview.box(), x, y, z);
 	}
 
 	/**
@@ -143,7 +159,7 @@ public final class PreviewManager {
 		LongIterator sections = newlyEmpty.iterator();
 		while (sections.hasNext()) {
 			long section = sections.nextLong();
-			if (touches(box, section)) {
+			if (touches(box, SectionPos.x(section), SectionPos.y(section), SectionPos.z(section))) {
 				if (result == newlyEmpty) {
 					result = new LongOpenHashSet(newlyEmpty);
 				}
@@ -153,11 +169,8 @@ public final class PreviewManager {
 		return result;
 	}
 
-	/** Whether {@code box} has a block in the section at the {@link SectionPos#asLong packed position} {@code section}. */
-	private static boolean touches(BuildBox box, long section) {
-		int x = SectionPos.x(section);
-		int y = SectionPos.y(section);
-		int z = SectionPos.z(section);
+	/** Whether {@code box} has a block in the section at section coordinates {@code x, y, z}. */
+	private static boolean touches(BuildBox box, int x, int y, int z) {
 		return x >= SectionPos.blockToSectionCoord(box.min().getX()) && x <= SectionPos.blockToSectionCoord(box.max().getX())
 			&& y >= SectionPos.blockToSectionCoord(box.min().getY()) && y <= SectionPos.blockToSectionCoord(box.max().getY())
 			&& z >= SectionPos.blockToSectionCoord(box.min().getZ()) && z <= SectionPos.blockToSectionCoord(box.max().getZ());

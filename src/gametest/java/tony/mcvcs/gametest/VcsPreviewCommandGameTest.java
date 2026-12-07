@@ -19,6 +19,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.loader.api.FabricLoader;
 
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.preview.ClientPreview;
@@ -149,7 +150,12 @@ public class VcsPreviewCommandGameTest extends VcsGameTest {
 
 		lookAt(context, min, min.offset(1, 1, 1));
 		singleplayer.getConnection().waitForChunksRender();
-		context.takeScreenshot("mcvcs-vcs-preview-empty-air");		if (!context.computeOnClient(client -> sectionHasGeometry(client, min))) {
+		context.takeScreenshot("mcvcs-vcs-preview-empty-air");
+		// Sodium replaces the renderer this looks into; under it the screenshot above is the check.
+		if (FabricLoader.getInstance().isModLoaded("sodium")) {
+			return;
+		}
+		if (!context.computeOnClient(client -> sectionHasGeometry(client, min))) {
 			throw new AssertionError("Expected the preview at " + min + " to be drawn, but its chunk section has no geometry");
 		}
 	}
