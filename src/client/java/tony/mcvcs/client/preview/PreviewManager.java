@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -13,8 +14,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import tony.mcvcs.MCVCS;
@@ -36,7 +39,7 @@ import org.jspecify.annotations.Nullable;
  * place of a placement's real blocks, and the copy a {@code /vcs place} is about to put down somewhere else in the
  * world. The version is drawn by the world's own chunk meshes: this answers the chunk mesher's block lookups inside its
  * box, see {@link tony.mcvcs.client.mixin.RenderSectionRegionMixin}, and keeps the renderer from skipping that box's
- * sections as empty, see {@link tony.mcvcs.client.mixin.ClientChunkCacheMixin}. The copy is drawn by
+ * sections as empty, see {@link tony.mcvcs.client.mixin.SectionOcclusionGraphMixin}. The copy is drawn by
  * {@link tony.mcvcs.client.place.PlacePreviewBlocks}, apart from the chunks.
  * <p>
  * Packets and events are handled on the client thread; {@link #substitute} runs on the section compile threads and
@@ -113,29 +116,40 @@ public final class PreviewManager {
 	}
 
 	/**
-	 * {@code emptySections} without the sections the version preview draws blocks in, or {@code emptySections} itself
-	 * when it touches none of them. See {@link tony.mcvcs.client.mixin.ClientChunkCacheMixin} for why. Called on the
-	 * render thread every frame, so it only copies the set when it has to.
+	 * {@code newlyEmpty}, the sections the renderer is told have just become all air, without those the version
+	 * preview draws blocks in; {@code newlyEmpty} itself when it holds none of them. See
+	 * {@link tony.mcvcs.client.mixin.SectionOcclusionGraphMixin} for why. Called every frame, so it looks only at the
+	 * few sections that changed, and copies the set only when it has to.
 	 */
-	public static LongOpenHashSet withoutPreviewed(ClientLevel level, LongOpenHashSet emptySections) {
+	public static LongOpenHashSet withoutPreviewed(LongOpenHashSet newlyEmpty) {
 		ClientPreview preview = active;
-		if (preview == null || !preview.dimension().equals(level.dimension())) {
-			return emptySections;
+		ClientLevel level = Minecraft.getInstance().level;
+		if (preview == null || newlyEmpty.isEmpty() || level == null || !preview.dimension().equals(level.dimension())) {
+			return newlyEmpty;
 		}
-		return without(emptySections, emptySections, preview.box());
-	}
-
-	/** {@code result} without the sections {@code box} touches, copying {@code emptySections} the first time one is removed. */
-	private static LongOpenHashSet without(LongOpenHashSet result, LongOpenHashSet emptySections, BuildBox box) {
-		for (long section : sections(box)) {
-			if (result.contains(section)) {
-				if (result == emptySections) {
-					result = new LongOpenHashSet(emptySections);
+		BuildBox box = preview.box();
+		LongOpenHashSet result = newlyEmpty;
+		LongIterator sections = newlyEmpty.iterator();
+		while (sections.hasNext()) {
+			long section = sections.nextLong();
+			if (touches(box, section)) {
+				if (result == newlyEmpty) {
+					result = new LongOpenHashSet(newlyEmpty);
 				}
 				result.remove(section);
 			}
 		}
 		return result;
+	}
+
+	/** Whether {@code box} has a block in the section at the {@link SectionPos#asLong packed position} {@code section}. */
+	private static boolean touches(BuildBox box, long section) {
+		int x = SectionPos.x(section);
+		int y = SectionPos.y(section);
+		int z = SectionPos.z(section);
+		return x >= SectionPos.blockToSectionCoord(box.min().getX()) && x <= SectionPos.blockToSectionCoord(box.max().getX())
+			&& y >= SectionPos.blockToSectionCoord(box.min().getY()) && y <= SectionPos.blockToSectionCoord(box.max().getY())
+			&& z >= SectionPos.blockToSectionCoord(box.min().getZ()) && z <= SectionPos.blockToSectionCoord(box.max().getZ());
 	}
 
 	private static void blocks(PreviewBlocksPayload payload, Minecraft client) {
@@ -200,13 +214,16 @@ public final class PreviewManager {
 
 	/** Rebuilds whichever of the two boxes is there, the one left behind and the one now covered. */
 	private static void rebuild(Minecraft client, @Nullable BuildBox previous, @Nullable BuildBox current) {
-		if (client.level == null) {
+		ClientLevel level = client.level;
+		if (level == null) {
 			return;
 		}
 		if (previous != null) {
+			updateEmptiness(level, previous, false);
 			rebuild(client, previous);
 		}
 		if (current != null) {
+			updateEmptiness(level, current, true);
 			rebuild(client, current);
 		}
 	}
@@ -214,13 +231,35 @@ public final class PreviewManager {
 	private static void rebuild(Minecraft client, BuildBox box) {
 		BlockPos min = box.min();
 		BlockPos max = box.max();
-		// Expands by one block on each side, so neighbours re-evaluate face culling against the new contents.
-		client.levelRenderer.setBlocksDirty(min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ());
-		// Sections that are all air in the real world are left out of the render graph entirely, so marking them dirty
-		// alone does nothing; this is what vanilla calls when a block is placed in such a section, and it puts the
-		// section back into the graph. Harmless for sections that were never left out.
+		// One block wider on each side, so neighbours re-evaluate face culling against the new contents. Section by
+		// section: the game's own setBlocksDirty visits every block of the box, millions for a big build.
+		client.levelExtractor.setSectionRangeDirty(
+			SectionPos.blockToSectionCoord(min.getX() - 1), SectionPos.blockToSectionCoord(min.getY() - 1), SectionPos.blockToSectionCoord(min.getZ() - 1),
+			SectionPos.blockToSectionCoord(max.getX() + 1), SectionPos.blockToSectionCoord(max.getY() + 1), SectionPos.blockToSectionCoord(max.getZ() + 1));
+	}
+
+	/**
+	 * Tells the renderer which sections of {@code box} hold blocks now: all of them while the version preview covers
+	 * them, else those that do in the real world. Sections the renderer thinks are all air are left out of the render
+	 * graph, so a preview drawn into one would never show; see {@link tony.mcvcs.client.mixin.SectionOcclusionGraphMixin}
+	 * for how they stay in it until the preview goes.
+	 */
+	private static void updateEmptiness(ClientLevel level, BuildBox box, boolean previewed) {
+		ClientChunkCache chunks = level.getChunkSource();
 		for (long section : sections(box)) {
-			client.levelRenderer.onSectionBecomingNonEmpty(section);
+			int x = SectionPos.x(section);
+			int y = SectionPos.y(section);
+			int z = SectionPos.z(section);
+			if (previewed) {
+				chunks.onSectionEmptinessChanged(x, y, z, false);
+				continue;
+			}
+			LevelChunk chunk = chunks.getChunk(x, z, false);
+			int index = level.getSectionIndexFromSectionY(y);
+			// A chunk not loaded reports its own sections when it is.
+			if (chunk != null && index >= 0 && index < chunk.getSectionsCount()) {
+				chunks.onSectionEmptinessChanged(x, y, z, chunk.getSection(index).hasOnlyAir());
+			}
 		}
 	}
 

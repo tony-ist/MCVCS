@@ -143,9 +143,14 @@ public final class Thumbnail {
 		return target;
 	}
 
-	/** The mesh has been built and uploaded. */
-	void ready(ThumbnailMesh mesh) {
+	/**
+	 * The mesh has been built and uploaded, from {@code grid} at {@code scale}: the grid the server sent, or a coarser
+	 * one of it when that had too many faces.
+	 */
+	void ready(ThumbnailMesh mesh, BuildBox grid, int scale) {
 		this.mesh = mesh;
+		this.grid = grid;
+		this.scale = scale;
 		state = State.READY;
 	}
 

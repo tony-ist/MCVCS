@@ -40,7 +40,7 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 			assertField(context, HALL, false);
 			context.getInput().pressKey(GLFW.GLFW_KEY_B);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof RenameBuildScreen))) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof RenameBuildScreen))) {
 				throw new AssertionError("Expected B typed into the rename field to leave the window open");
 			}
 			setField(context, "1" + RENAMED);
@@ -78,8 +78,8 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 	/** The rename window's field holds {@code name}, and Save can be pressed or not as {@code canSave} says. */
 	private static void assertField(ClientGameTestContext context, String name, boolean canSave) {
 		context.runOnClient(client -> {
-			if (!(client.screen instanceof RenameBuildScreen screen)) {
-				throw new AssertionError("Expected the rename window but found " + client.screen);
+			if (!(client.gui.screen() instanceof RenameBuildScreen screen)) {
+				throw new AssertionError("Expected the rename window but found " + client.gui.screen());
 			}
 			String value = field(client).getValue();
 			if (!value.equals(name) || screen.canPressSave() != canSave) {
@@ -92,9 +92,9 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 	/** Clicks the button labelled {@code label} in the rename window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof RenameBuildScreen screen ? screen.widgetOf(label) : null;
+			ScreenRectangle found = client.gui.screen() instanceof RenameBuildScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found;
 		});

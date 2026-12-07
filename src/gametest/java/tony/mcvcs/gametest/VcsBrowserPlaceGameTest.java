@@ -50,7 +50,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 
 			// The hall has only one version, so Place closes the overlay and starts placing it straight away.
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			waitForPlacing(context, HALL + "/p2", 1);
 			// While it is being placed, the overlay shows Confirm place in its top left corner and Cancel place right of it,
 			// which drops the copy and hides both.
@@ -79,7 +79,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			clickButton(context, TOWER, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
 			clickVersion(context, 1);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			waitForPlacing(context, TOWER + "/p2", 1);
 			// The copy hangs below the player's feet, so they look down at it.
 			context.runOnClient(client -> client.player.setXRot(90.0f));
@@ -102,9 +102,9 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 	/** Clicks the cell of version {@code version} in the version picker. */
 	private static void clickVersion(ClientGameTestContext context, int version) {
 		ScreenRectangle cell = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof VersionPickerScreen screen ? screen.cellOf(version) : null;
+			ScreenRectangle found = client.gui.screen() instanceof VersionPickerScreen screen ? screen.cellOf(version) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a cell for v" + version + " on " + client.screen);
+				throw new AssertionError("Expected a cell for v" + version + " on " + client.gui.screen());
 			}
 			return found;
 		});

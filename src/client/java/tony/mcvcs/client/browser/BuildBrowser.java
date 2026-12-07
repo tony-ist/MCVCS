@@ -12,9 +12,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.ClientPlacement;
+import tony.mcvcs.build.PreviewGrid;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.network.BuildListPayload;
@@ -56,6 +59,8 @@ public final class BuildBrowser {
 		DENIED
 	}
 
+	/** How many times coarser than the server sent it a preview may be drawn before it is given up as too detailed. */
+	private static final int MAX_COARSENING = 8;
 	/** Builds preview meshes one at a time, away from the client thread. */
 	private static final ExecutorService MESHER = Executors.newSingleThreadExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "MCVCS preview mesher");
@@ -311,26 +316,70 @@ public final class BuildBrowser {
 		}
 
 		MESHER.execute(() -> {
+			// A version with more faces than a mesh may hold is drawn coarser, cubes of 2, 4 and so on of its blocks a
+			// side each drawn as one block, as the copy being placed is: in a cell a few dozen pixels across it looks
+			// the same.
+			BuildBox meshed = grid;
+			BlockState[] cells = blocks;
+			byte[] cellMarks = marks;
+			int factor = 1;
 			ThumbnailMesher.Result result;
-			try {
-				result = ThumbnailMesher.mesh(grid, blocks, marks, context);
-			} catch (ThumbnailMesher.TooDetailedException e) {
-				MCVCS.LOGGER.warn("Not previewing '{}' v{}: more than {} vertices", thumbnail.key().build(), thumbnail.key().version(), ThumbnailMesher.MAX_VERTICES);
-				client.execute(() -> thumbnail.fail(e.getMessage(), false));
-				return;
-			} catch (RuntimeException e) {
-				MCVCS.LOGGER.error("Failed to build the preview of '{}' v{}", thumbnail.key().build(), thumbnail.key().version(), e);
-				client.execute(() -> thumbnail.fail(Thumbnail.FAILED, true));
-				return;
-			}
-			client.execute(() -> {
-				if (generation != started || !wanted(thumbnail)) {
-					result.free();
+			while (true) {
+				try {
+					result = ThumbnailMesher.mesh(meshed, cells, cellMarks, context);
+					break;
+				} catch (ThumbnailMesher.TooDetailedException e) {
+					if (factor >= MAX_COARSENING || generation != started) {
+						MCVCS.LOGGER.warn("Not previewing '{}' v{}: more than {} vertices even at 1:{}", thumbnail.key().build(), thumbnail.key().version(),
+							ThumbnailMesher.MAX_VERTICES, scale * factor);
+						client.execute(() -> thumbnail.fail(e.getMessage(), false));
+						return;
+					}
+					MCVCS.LOGGER.info("The preview of '{}' v{} has more than {} vertices at 1:{}, drawing it coarser", thumbnail.key().build(),
+						thumbnail.key().version(), ThumbnailMesher.MAX_VERTICES, scale * factor);
+					cellMarks = cellMarks == null ? null : coarser(meshed, cellMarks);
+					cells = PreviewGrid.sample(new BoxSnapshot(meshed, cells, Int2ObjectMaps.emptyMap()), meshed, 2).blocks();
+					meshed = PreviewGrid.grid(meshed, 2);
+					factor *= 2;
+				} catch (RuntimeException e) {
+					MCVCS.LOGGER.error("Failed to build the preview of '{}' v{}", thumbnail.key().build(), thumbnail.key().version(), e);
+					client.execute(() -> thumbnail.fail(Thumbnail.FAILED, true));
 					return;
 				}
-				thumbnail.ready(ThumbnailMesh.upload(result, grid, scale));
+			}
+			ThumbnailMesher.Result done = result;
+			BuildBox doneGrid = meshed;
+			int doneScale = scale * factor;
+			client.execute(() -> {
+				if (generation != started || !wanted(thumbnail)) {
+					done.free();
+					return;
+				}
+				thumbnail.ready(ThumbnailMesh.upload(done, doneGrid, doneScale), doneGrid, doneScale);
 			});
 		});
+	}
+
+	/**
+	 * {@code marks}, one for every block of {@code grid}, for the grid of cubes of 2 of its blocks a side, see
+	 * {@link PreviewGrid#grid}: a cube takes the first mark in it.
+	 */
+	private static byte[] coarser(BuildBox grid, byte[] marks) {
+		BuildBox coarse = PreviewGrid.grid(grid, 2);
+		byte[] result = new byte[Math.toIntExact(coarse.volume())];
+		for (int x = 0; x < grid.sizeX(); x++) {
+			for (int y = 0; y < grid.sizeY(); y++) {
+				for (int z = 0; z < grid.sizeZ(); z++) {
+					int index = grid.index(x, y, z);
+					byte mark = index < marks.length ? marks[index] : 0;
+					int target = coarse.index(x / 2, y / 2, z / 2);
+					if (mark != 0 && result[target] == 0) {
+						result[target] = mark;
+					}
+				}
+			}
+		}
+		return result;
 	}
 
 	/** Drops the list and every preview, freeing their GPU memory. */

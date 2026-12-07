@@ -49,7 +49,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 			setField(context, "first");
 			context.getInput().pressKey(GLFW.GLFW_KEY_B);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> !(client.screen instanceof LabelScreen))) {
+			if (context.computeOnClient(client -> !(client.gui.screen() instanceof LabelScreen))) {
 				throw new AssertionError("Expected B typed into the label field to leave the window open");
 			}
 			setField(context, "first");
@@ -78,7 +78,7 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 	}
 
 	private static void assertCanSave(ClientGameTestContext context, boolean expected) {
-		boolean actual = context.computeOnClient(client -> ((LabelScreen) client.screen).canPressSave());
+		boolean actual = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).canPressSave());
 		if (actual != expected) {
 			throw new AssertionError("Expected " + LabelScreen.SAVE + " to be " + (expected ? "pressable" : "greyed out"));
 		}
@@ -86,13 +86,13 @@ public class VcsBrowserLabelGameTest extends VcsGameTest {
 
 	/** Clicks the cell of version {@code version} in the label window. */
 	private static void clickVersion(ClientGameTestContext context, int version) {
-		ScreenRectangle cell = context.computeOnClient(client -> ((LabelScreen) client.screen).cellOf(version));
+		ScreenRectangle cell = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).cellOf(version));
 		clickCentre(context, cell);
 	}
 
 	/** Clicks the button labelled {@code label} in the label window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
-		ScreenRectangle widget = context.computeOnClient(client -> ((LabelScreen) client.screen).widgetOf(label));
+		ScreenRectangle widget = context.computeOnClient(client -> ((LabelScreen) client.gui.screen()).widgetOf(label));
 		clickCentre(context, widget);
 	}
 }

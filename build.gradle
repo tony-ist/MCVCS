@@ -68,7 +68,7 @@ dependencies {
 	// Compile only: the mod runs without Mod Menu, which alone loads the "modmenu" entrypoint.
 	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 
-	// `gradlew runClientGameTest -Psodium=mc26.1.2-0.9.2-fabric` runs the client with Sodium, which replaces the game's
+	// `gradlew runClientGameTest -Psodium=mc26.2-0.9.2-fabric` runs the client with Sodium, which replaces the game's
 	// chunk renderer, to check that what the mod draws in the world still shows. Never part of the built mod.
 	if (project.hasProperty("sodium")) {
 		localRuntime "maven.modrinth:sodium:${project.property("sodium")}"
@@ -98,7 +98,7 @@ java {
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-// Only the file name carries the loader/MC suffix (mcvcs-1.7.0-fabric+mc26.1.2.jar). Keeping it out of project.version
+// Only the file name carries the loader/MC suffix (mcvcs-1.7.0-fabric+mc26.2.jar). Keeping it out of project.version
 // keeps fabric.mod.json at a plain 1.7.0, since SemVer would treat "-fabric" as a pre-release tag.
 tasks.withType(AbstractArchiveTask).configureEach {
 	archiveVersion = "${project.version}-fabric+mc${project.minecraft_version}"

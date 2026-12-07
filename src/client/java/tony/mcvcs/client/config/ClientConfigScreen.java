@@ -113,7 +113,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		if (list != null) {
 			list.applyUnsavedChanges();
 		}
-		minecraft.setScreen(new ColorPickerScreen(this, colorName(kind), colors.get(kind), ClientConfig.Settings.defaultColor(kind),
+		minecraft.gui.setScreen(new ColorPickerScreen(this, colorName(kind), colors.get(kind), ClientConfig.Settings.defaultColor(kind),
 			rgb -> colors.put(kind, rgb)));
 	}
 

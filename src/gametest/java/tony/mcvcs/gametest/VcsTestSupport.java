@@ -18,7 +18,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.Hud;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
@@ -190,7 +190,7 @@ final class VcsTestSupport {
 		Path file = FabricLoader.getInstance().getGameDir().resolve("screenshots").resolve(name + ".png");
 		CompletableFuture<Void> saved = context.computeOnClient(client -> {
 			CompletableFuture<Void> future = new CompletableFuture<>();
-			Screenshot.takeScreenshot(client.getMainRenderTarget(), image -> {
+			Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
 				try (image) {
 					Files.createDirectories(file.getParent());
 					image.writeToFile(file);
@@ -215,9 +215,9 @@ final class VcsTestSupport {
 	 */
 	static String overlayMessage(Minecraft client) {
 		try {
-			Field field = Gui.class.getDeclaredField("overlayMessageString");
+			Field field = Hud.class.getDeclaredField("overlayMessageString");
 			field.setAccessible(true);
-			Component message = (Component) field.get(client.gui);
+			Component message = (Component) field.get(client.gui.hud);
 			return message == null ? null : message.getString();
 		} catch (ReflectiveOperationException e) {
 			throw new AssertionError("Failed to read the action bar message", e);

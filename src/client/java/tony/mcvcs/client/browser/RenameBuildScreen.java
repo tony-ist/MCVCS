@@ -152,7 +152,7 @@ public final class RenameBuildScreen extends Screen {
 	@Override
 	public void onClose() {
 		if (minecraft != null) {
-			minecraft.setScreen(parent);
+			minecraft.gui.setScreen(parent);
 		}
 	}
 
@@ -164,7 +164,7 @@ public final class RenameBuildScreen extends Screen {
 		}
 		// Typed into the name field, the overlay's key is just a letter.
 		if (BuildBrowserKey.KEY.matches(event) && (nameField == null || !nameField.isFocused()) && minecraft != null) {
-			minecraft.setScreen(null);
+			minecraft.gui.setScreen(null);
 			return true;
 		}
 		return super.keyPressed(event);

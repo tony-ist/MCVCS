@@ -63,12 +63,12 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 			context.takeScreenshot("mcvcs-builds-overlay-header-menu");
 			// Escape closes only the menu.
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-			context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(BuildBrowserScreen.UNPLACE) == null);
+			context.waitFor(client -> client.gui.screen() instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(BuildBrowserScreen.UNPLACE) == null);
 
 			// Deselect drops the selection and keeps the overlay open; select the hall again for the rest.
 			clickItem(context, BuildBrowserScreen.DESELECT);
 			context.waitFor(client -> ClientPlacements.selected() == null);
-			if (!context.computeOnClient(client -> client.screen instanceof BuildBrowserScreen browser && browser.headerMenuItemOf(BuildBrowserScreen.DESELECT) == null)) {
+			if (!context.computeOnClient(client -> client.gui.screen() instanceof BuildBrowserScreen browser && browser.headerMenuItemOf(BuildBrowserScreen.DESELECT) == null)) {
 				throw new AssertionError("Expected Deselect to close the menu and keep the overlay open");
 			}
 			runCommand(context, "vcs select " + HALL);
@@ -80,7 +80,7 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 				throw new AssertionError("Expected no Cancel resizing button while nothing is being resized");
 			}
 			clickItem(context, BuildBrowserScreen.RESIZE);
-			context.waitFor(client -> client.screen == null);
+			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> ClientResize.active() != null && ClientResize.active().label().equals(ClientPlacements.selected().label()));
 			open(context);
 			context.waitFor(client -> visibleHeaderButton(client, BuildBrowserScreen.CANCEL_RESIZE) != null);
@@ -104,14 +104,14 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 			context.waitFor(client -> ClientPlacements.selected() == null);
 			openMenu(context, BuildBrowserScreen.UNPLACE);
 			context.waitTicks(2);
-			if (context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).headerMenuItemOf(BuildBrowserScreen.UNPLACE).active)) {
+			if (context.computeOnClient(client -> ((BuildBrowserScreen) client.gui.screen()).headerMenuItemOf(BuildBrowserScreen.UNPLACE).active)) {
 				throw new AssertionError("Expected Unplace to be greyed out with nothing selected");
 			}
-			if (context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).headerMenuItemOf(BuildBrowserScreen.DESELECT).active)) {
+			if (context.computeOnClient(client -> ((BuildBrowserScreen) client.gui.screen()).headerMenuItemOf(BuildBrowserScreen.DESELECT).active)) {
 				throw new AssertionError("Expected Deselect to be greyed out with nothing selected");
 			}
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-			context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(BuildBrowserScreen.UNPLACE) == null);
+			context.waitFor(client -> client.gui.screen() instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(BuildBrowserScreen.UNPLACE) == null);
 		});
 	}
 
@@ -120,12 +120,12 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 		clickItem(context, BuildBrowserScreen.UNPLACE);
 		context.waitForScreen(UnplaceScreen.class);
 		context.waitFor(client -> {
-			UnplaceScreen screen = (UnplaceScreen) client.screen;
+			UnplaceScreen screen = (UnplaceScreen) client.gui.screen();
 			CommitPreview preview = BuildBrowser.commitPreview();
 			return screen.summary() != null && preview != null && preview.thumbnail().state() == Thumbnail.State.READY;
 		});
 		context.runOnClient(client -> {
-			UnplaceScreen screen = (UnplaceScreen) client.screen;
+			UnplaceScreen screen = (UnplaceScreen) client.gui.screen();
 			if (screen.summary().total() != 1) {
 				throw new AssertionError("Expected 1 unsaved change but got " + screen.summary().total());
 			}
@@ -142,12 +142,12 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 		screenshot(context, "mcvcs-builds-overlay-unplace");
 		clickWidget(context, UnplaceScreen.REMOVE);
 		context.waitTicks(2);
-		if (!(context.computeOnClient(client -> client.screen) instanceof UnplaceScreen)) {
+		if (!(context.computeOnClient(client -> client.gui.screen()) instanceof UnplaceScreen)) {
 			throw new AssertionError("Expected Remove to do nothing until " + UnplaceScreen.CLEAR + " is ticked");
 		}
 		clickWidget(context, UnplaceScreen.CLEAR);
 		context.waitTick();
-		if (!context.computeOnClient(client -> ((UnplaceScreen) client.screen).widgetOf(UnplaceScreen.REMOVE).active)) {
+		if (!context.computeOnClient(client -> ((UnplaceScreen) client.gui.screen()).widgetOf(UnplaceScreen.REMOVE).active)) {
 			throw new AssertionError("Expected Remove to work once " + UnplaceScreen.CLEAR + " is ticked");
 		}
 		clickWidget(context, UnplaceScreen.CANCEL);
@@ -160,12 +160,12 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 		clickItem(context, BuildBrowserScreen.UNPLACE);
 		context.waitForScreen(UnplaceScreen.class);
 		// The unsaved changes, and their checkbox, arrive after the window opens.
-		context.waitFor(client -> ((UnplaceScreen) client.screen).widgetOf(UnplaceScreen.CLEAR) != null);
+		context.waitFor(client -> ((UnplaceScreen) client.gui.screen()).widgetOf(UnplaceScreen.CLEAR) != null);
 		context.waitTick();
 		clickWidget(context, UnplaceScreen.KEEP);
 		context.waitTicks(2);
 		context.runOnClient(client -> {
-			UnplaceScreen screen = (UnplaceScreen) client.screen;
+			UnplaceScreen screen = (UnplaceScreen) client.gui.screen();
 			if (screen.widgetOf(UnplaceScreen.CLEAR) != null) {
 				throw new AssertionError("Expected " + UnplaceScreen.CLEAR + " to be hidden with the blocks kept");
 			}
@@ -185,7 +185,7 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 	/** Opens the header's menu and waits for its item labelled {@code item}. */
 	private static void openMenu(ClientGameTestContext context, String item) {
 		clickHeader(context, BuildBrowserScreen.HEADER_MORE);
-		context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(item) != null);
+		context.waitFor(client -> client.gui.screen() instanceof BuildBrowserScreen screen && screen.headerMenuItemOf(item) != null);
 	}
 
 	/** Opens the header's menu and clicks its item labelled {@code item}. */
@@ -198,7 +198,7 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 	private static ScreenRectangle hoverItem(ClientGameTestContext context, String label) {
 		// The item is laid out when the menu is first drawn.
 		context.waitTick();
-		ScreenRectangle item = context.computeOnClient(client -> ((BuildBrowserScreen) client.screen).headerMenuItemOf(label).getRectangle());
+		ScreenRectangle item = context.computeOnClient(client -> ((BuildBrowserScreen) client.gui.screen()).headerMenuItemOf(label).getRectangle());
 		moveTo(context, item.left() + item.width() / 2.0, item.top() + item.height() / 2.0);
 		return item;
 	}
@@ -206,9 +206,9 @@ public class VcsBrowserHeaderMenuGameTest extends VcsGameTest {
 	/** Clicks the button or checkbox labelled {@code label} in the unplace window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			var found = client.screen instanceof UnplaceScreen screen ? screen.widgetOf(label) : null;
+			var found = client.gui.screen() instanceof UnplaceScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found.getRectangle();
 		});

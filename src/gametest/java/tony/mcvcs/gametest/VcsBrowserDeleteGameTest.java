@@ -43,20 +43,20 @@ public class VcsBrowserDeleteGameTest extends VcsGameTest {
 			// The three dots in a hovered cell's corner open its menu; Escape closes only the menu.
 			open(context);
 			clickButton(context, HALL, BuildBrowserScreen.MORE);
-			context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.buttonOf(BuildBrowserScreen.DELETE) != null);
+			context.waitFor(client -> client.gui.screen() instanceof BuildBrowserScreen screen && screen.buttonOf(BuildBrowserScreen.DELETE) != null);
 			context.waitTicks(2);
 			context.takeScreenshot("mcvcs-builds-overlay-menu");
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
-			context.waitFor(client -> client.screen instanceof BuildBrowserScreen screen && screen.buttonOf(BuildBrowserScreen.DELETE) == null);
+			context.waitFor(client -> client.gui.screen() instanceof BuildBrowserScreen screen && screen.buttonOf(BuildBrowserScreen.DELETE) == null);
 
 			// Delete asks first, with the box to also empty the copies unticked; Cancel goes back and keeps the build.
 			openDelete(context, HALL);
-			String question = context.computeOnClient(client -> client.screen.getTitle().getString());
+			String question = context.computeOnClient(client -> client.gui.screen().getTitle().getString());
 			if (!question.equals("Delete " + HALL + "?")) {
 				throw new AssertionError("Expected the delete window to ask about " + HALL + " but it says " + question);
 			}
 			context.runOnClient(client -> {
-				Checkbox checkbox = client.screen.children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).findFirst().orElseThrow();
+				Checkbox checkbox = client.gui.screen().children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).findFirst().orElseThrow();
 				if (checkbox.selected()) {
 					throw new AssertionError("Expected the box to also delete the placed blocks to start unticked");
 				}
@@ -106,9 +106,9 @@ public class VcsBrowserDeleteGameTest extends VcsGameTest {
 	/** Clicks the button or checkbox labelled {@code label} in the delete window. */
 	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle widget = context.computeOnClient(client -> {
-			ScreenRectangle found = client.screen instanceof DeleteBuildScreen screen ? screen.widgetOf(label) : null;
+			ScreenRectangle found = client.gui.screen() instanceof DeleteBuildScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected " + label + " on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.gui.screen());
 			}
 			return found;
 		});

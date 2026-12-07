@@ -28,7 +28,7 @@ import tony.mcvcs.diff.ChangeKind;
  * draws it through walls all the same, for builds small enough to take it.
  * <p>
  * The shell is packed for the GPU on a worker thread and kept there as a {@link DiffMesh} until the diff goes or the
- * colors change, so a frame costs the same however many blocks changed. Drawn where the game draws its own gizmos,
+ * colors change, so a frame costs the same however many blocks changed. Drawn right after the see-through blocks,
  * or at the very end of the world's drawing when on top. Only touched on the render thread, but for the packing.
  */
 public final class DiffHighlightRenderer {
@@ -38,6 +38,9 @@ public final class DiffHighlightRenderer {
 	private static @Nullable DiffMesh mesh;
 	/** The diff {@link #mesh} was packed from. */
 	private static @Nullable ClientDiff meshDiff;
+	/** The next mesh on its way to the GPU, which takes over from {@link #mesh} once it is all up, and the diff it was packed from. */
+	private static DiffMesh.@Nullable Upload uploading;
+	private static @Nullable ClientDiff uploadingDiff;
 	/** The diff being packed, or last asked for, and its colors; anything else asks for a new mesh. */
 	private static @Nullable ClientDiff wanted;
 	private static int @Nullable [] wantedColors;
@@ -48,7 +51,8 @@ public final class DiffHighlightRenderer {
 	}
 
 	public static void register() {
-		LevelRenderEvents.BEFORE_GIZMOS.register(context -> draw(context, false));
+		// Inside the world's main pass: in 26.2 the game collects its gizmos before the screen is even cleared.
+		LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(context -> draw(context, false));
 		LevelRenderEvents.END_MAIN.register(context -> draw(context, true));
 		// GPU memory can only be freed on the render thread, which is the client thread.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
@@ -76,6 +80,9 @@ public final class DiffHighlightRenderer {
 		Minecraft client = Minecraft.getInstance();
 		ClientDiff diff = DiffManager.active();
 		follow(diff);
+		if (!onTop) {
+			stepUpload();
+		}
 		ClientConfig.Settings settings = ClientConfig.settings();
 		DiffMesh shown = mesh;
 		if (settings.changesOnTop() != onTop || diff == null || shown == null || meshDiff != diff || client.level == null
@@ -90,7 +97,7 @@ public final class DiffHighlightRenderer {
 		Matrix4f modelView = new Matrix4f(camera.viewRotationMatrix);
 		RenderSystem.getProjectionType().applyLayeringTransform(modelView, 1.0f);
 		modelView.translate((float) (origin.getX() - camera.pos.x), (float) (origin.getY() - camera.pos.y), (float) (origin.getZ() - camera.pos.z));
-		RenderTarget target = client.getMainRenderTarget();
+		RenderTarget target = client.gameRenderer.mainRenderTarget();
 		shown.draw(modelView, settings.changesOpacity() / 100.0f, onTop, target.getColorTextureView(), target.getDepthTextureView());
 	}
 
@@ -101,7 +108,7 @@ public final class DiffHighlightRenderer {
 	 */
 	private static void follow(@Nullable ClientDiff diff) {
 		if (diff == null) {
-			if (wanted != null || mesh != null) {
+			if (wanted != null || mesh != null || uploading != null) {
 				drop();
 			}
 			return;
@@ -119,6 +126,7 @@ public final class DiffHighlightRenderer {
 		wantedColors = colors;
 		if (mesh != null && meshDiff == diff && mesh.colored(colors)) {
 			// Back to the colors the mesh it has was packed in.
+			cancelUpload();
 			return;
 		}
 
@@ -140,13 +148,39 @@ public final class DiffHighlightRenderer {
 					packed.free();
 					return;
 				}
-				if (mesh != null) {
-					mesh.close();
-				}
-				mesh = DiffMesh.upload(packed);
-				meshDiff = diff;
+				cancelUpload();
+				uploading = DiffMesh.upload(packed);
+				uploadingDiff = diff;
+				stepUpload();
 			});
 		});
+	}
+
+	/** Puts the next few pieces of the mesh on its way on the GPU, and swaps it in for the one drawn once it is all up. */
+	private static void stepUpload() {
+		if (uploading == null) {
+			return;
+		}
+		DiffMesh done = uploading.step();
+		if (done == null) {
+			return;
+		}
+		if (mesh != null) {
+			mesh.close();
+		}
+		mesh = done;
+		meshDiff = uploadingDiff;
+		uploading = null;
+		uploadingDiff = null;
+	}
+
+	/** Gives up the mesh on its way to the GPU, if any. */
+	private static void cancelUpload() {
+		if (uploading != null) {
+			uploading.close();
+			uploading = null;
+			uploadingDiff = null;
+		}
 	}
 
 	/** The colors (RGB) the settings highlight each kind of change in, by ordinal. */
@@ -165,6 +199,7 @@ public final class DiffHighlightRenderer {
 		wanted = null;
 		wantedColors = null;
 		meshDiff = null;
+		cancelUpload();
 		if (mesh != null) {
 			mesh.close();
 			mesh = null;

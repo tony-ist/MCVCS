@@ -182,7 +182,7 @@ public final class PlacePreviewKeys {
 	 * shown with no screen open.
 	 */
 	public static boolean scrolled(Minecraft client, double amount) {
-		if (amount == 0.0 || client.screen != null) {
+		if (amount == 0.0 || client.gui.screen() != null) {
 			return false;
 		}
 		// Sprint held, the wheel turns the copy instead, a quarter turn a notch: clockwise as seen from above for up.
@@ -219,7 +219,7 @@ public final class PlacePreviewKeys {
 	 * Answers whether the click was taken; it is left alone while sprint is not held or the copy is not in sight.
 	 */
 	public static boolean clicked(Minecraft client) {
-		if (client.screen != null || !turnHeld(client)) {
+		if (client.gui.screen() != null || !turnHeld(client)) {
 			return false;
 		}
 		LocalPlayer player = client.player;
@@ -249,7 +249,7 @@ public final class PlacePreviewKeys {
 
 	/** Whether sprint is held over a copy shown here with no screen open, so the axis it turns about is drawn. */
 	public static boolean turnShown(Minecraft client) {
-		return client.screen == null && turnHeld(client);
+		return client.gui.screen() == null && turnHeld(client);
 	}
 
 	/** Whether sprint is held over a copy shown in the player's dimension, so the wheel turns it and a click mirrors it. */
@@ -298,7 +298,7 @@ public final class PlacePreviewKeys {
 	private static boolean scrollHeld(Minecraft client) {
 		PlacePreview preview = PreviewManager.place();
 		LocalPlayer player = client.player;
-		return client.screen == null && SCROLL.isDown() && preview != null && player != null
+		return client.gui.screen() == null && SCROLL.isDown() && preview != null && player != null
 			&& preview.dimension().equals(player.level().dimension());
 	}
 
