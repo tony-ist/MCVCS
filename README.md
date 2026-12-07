@@ -237,6 +237,8 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Undo save
 - V to deselect selected build for convenience
 - Stop spamming chat with useless messages
+- Place a build inside a build but dont track it 
+- Look at the build and press V is misleading when people look at not tracked build and press V
 
 ### Nice to have
 
