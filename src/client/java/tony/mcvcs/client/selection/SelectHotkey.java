@@ -69,7 +69,7 @@ public final class SelectHotkey {
 
 		ClientPlacement placement = lookedAt(ClientPlacements.all(), player.level().dimension(), player.getEyePosition(), player.getViewVector(1.0f), RANGE);
 		if (placement == null) {
-			player.sendOverlayMessage(Component.literal("Look at an MCVCS build first"));
+			player.sendOverlayMessage(Component.literal("Look at an MCVCS build first or use \"New build\" button on overlay	"));
 			return;
 		}
 		// Sent as if typed, so the server checks the permission and answers in chat the way it does for the command.

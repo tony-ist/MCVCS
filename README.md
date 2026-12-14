@@ -234,9 +234,9 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save
 - Stop spamming chat with useless messages
-- "Look at the build and press V" is misleading when people look at not tracked build and press V for the first time
 - Integrate with discord uploader to upload mcvcs build via discord
-- Better changes: maybe not calculate diffs on every overlay load and be able to diff between versions
+- Better changes: maybe not calculate diffs on every overlay load
+- Better changes: ability to diff between versions on overlay
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
 - Rename placement in overlay and command
