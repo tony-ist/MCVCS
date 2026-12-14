@@ -22,6 +22,7 @@
 			"tony.mcvcs.gametest.VcsSelectCommandGameTest",
 			"tony.mcvcs.gametest.VcsPlaceCommandGameTest",
 			"tony.mcvcs.gametest.VcsPasteCommandGameTest",
+			"tony.mcvcs.gametest.VcsUndoCommandGameTest",
 			"tony.mcvcs.gametest.VcsPlacePreviewGameTest",
 			"tony.mcvcs.gametest.VcsPlaceTurnGameTest",
 			"tony.mcvcs.gametest.VcsUnplaceCommandGameTest",

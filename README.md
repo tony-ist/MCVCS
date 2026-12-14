@@ -91,6 +91,8 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
   - `-f`: allows placing over existing blocks, overwriting them.
 - `/vcs cancelPlace`\
   Removes the copy without placing it.
+- `/vcs undo`\
+  Removes the copy you placed last, or the blocks you pasted last, and brings back any blocks it overwrote. Refuses if they changed since, or if the copy was saved or loaded since. In the builds screen, click **Undo placing** in the top left corner.
 - `/vcs unplace [-k]`\
   Removes the selected copy and clears its blocks. Its saved versions stay. Asks you to confirm with `/vcs confirmUnplace` if there are unsaved changes.
   - `-k`: keeps the blocks in the world and only stops tracking them.
@@ -230,7 +232,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Delete function should be only for admins of the server
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
-- Undo save and place
+- Undo save
 - Stop spamming chat with useless messages
 - "Look at the build and press V" is misleading when people look at not tracked build and press V for the first time
 - Integrate with discord uploader to upload mcvcs build via discord

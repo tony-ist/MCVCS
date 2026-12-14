@@ -358,6 +358,8 @@ public final class VcsCommandPlace {
 			return 0;
 		}
 
+		// What is overwritten is kept, for /vcs undo to put back; a box of nothing but air needs no keeping.
+		BoxSnapshot overwritten = inTheWay > 0 ? BoxSnapshot.ofLevel(box, level) : null;
 		try {
 			BuildPlacer.place(level, List.of(box), schematic, box, orientation);
 		} catch (IllegalArgumentException e) {
@@ -377,6 +379,7 @@ public final class VcsCommandPlace {
 			source.sendFailure(Component.literal("Placed build ").append(VcsMessages.name(buildName)).append(" but failed to remember the copy: " + e.getMessage()));
 			return 0;
 		}
+		VcsCommandUndo.remember(player, new VcsCommandUndo.PlaceUndo(buildName, name, placed, level.dimension(), box, orientation, overwritten));
 		MCVCS.LOGGER.info("{} placed build '{}' v{} as placement '{}' at {} in {}, overwriting {} blocks",
 			player.getGameProfile().name(), buildName, placed, name, box.min().toShortString(), level.dimension().identifier(), inTheWay);
 
@@ -429,6 +432,7 @@ public final class VcsCommandPlace {
 		}
 
 		BuildPlacer.paste(level, blocks);
+		VcsCommandUndo.remember(player, new VcsCommandUndo.PasteUndo(buildName, pasted, level.dimension(), blocks));
 		MCVCS.LOGGER.info("{} pasted build '{}' v{} at {} in {}, {} blocks",
 			player.getGameProfile().name(), buildName, pasted, box.min().toShortString(), level.dimension().identifier(), count);
 		int pastedCount = count;

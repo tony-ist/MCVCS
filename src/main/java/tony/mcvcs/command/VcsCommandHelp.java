@@ -27,6 +27,7 @@ public final class VcsCommandHelp {
 		VcsCommandPlace.HELP,
 		VcsCommandPlace.CONFIRM_HELP,
 		VcsCommandPlace.CANCEL_HELP,
+		VcsCommandUndo.HELP,
 		VcsCommandUnplace.HELP,
 		VcsCommandUnplace.CONFIRM_HELP,
 		VcsCommandSelect.HELP,

@@ -36,6 +36,7 @@ import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.config.ClientConfigScreen;
 import tony.mcvcs.client.diff.DiffManager;
+import tony.mcvcs.client.place.ClientUndo;
 import tony.mcvcs.client.place.PlacePreviewKeys;
 import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
@@ -43,6 +44,7 @@ import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.client.selection.PendingClickHighlight;
 import tony.mcvcs.network.BuildSummary;
 import tony.mcvcs.network.PlacementStatusPayload;
+import tony.mcvcs.network.UndoPayload;
 import tony.mcvcs.network.VersionCheck;
 
 /**
@@ -73,7 +75,8 @@ import tony.mcvcs.network.VersionCheck;
  * them in the world; while they are highlighted it reads {@code Hide diff} and runs {@code /vcs changes off}. While a
  * {@code /vcs place} copy is being lined up, a {@code Confirm placing} button in the top left corner runs
  * {@code /vcs confirmPlace}, and a {@code Cancel placing} button right of it, left of {@code Cancel new build}, runs
- * {@code /vcs cancelPlace}.
+ * {@code /vcs cancelPlace}. After a copy is placed or pasted, an {@code Undo placing} button after the other top left
+ * ones runs {@code /vcs undo}, until it is undone or can no longer be.
  * <p>
  * The list is asked for when the overlay opens, and not otherwise, see
  * {@link BuildBrowser}. How big the cells are and how fast they turn come from {@link ClientConfig}. The game keeps
@@ -157,6 +160,8 @@ public final class BuildBrowserScreen extends Screen {
 	public static final String CANCEL_RESIZE = "✖ Cancel resizing";
 	/** Label of the header button left of {@link #CANCEL_RESIZE}, shown with it, which saves the box as {@code /vcs confirmResize} does. */
 	public static final String CONFIRM_RESIZE = "✔ Confirm resizing";
+	/** Label of the header button after the other top left ones, shown only while there is a place or paste to undo, which runs {@code /vcs undo}. */
+	public static final String UNDO = "↶ Undo placing";
 	private static final int HEADER_MORE_WIDTH = 20;
 	/** Space between the menu's edges and its items. */
 	private static final int MENU_PADDING = 2;
@@ -215,6 +220,10 @@ public final class BuildBrowserScreen extends Screen {
 	private @Nullable Button confirmResize;
 	/** The reason the confirm resize button's tooltip was last made for, or "" for none; null to make it again. */
 	private @Nullable String confirmResizeTooltipFor;
+	/** The header's undo button, after the other top left ones, visible only while there is a place or paste to undo. */
+	private @Nullable Button undo;
+	/** What the undo button's tooltip was last made for; null to make it again. */
+	private @Nullable UndoPayload undoTooltipFor;
 	/** The placement the header menu items' tooltips were last made for. */
 	private @Nullable ClientPlacement unplaceFor;
 	private boolean unplaceTooltipSet;
@@ -291,6 +300,11 @@ public final class BuildBrowserScreen extends Screen {
 			.bounds(GAP, 6, font.width(CANCEL_RESIZE) + BUTTON_PADDING, 20)
 			.tooltip(Tooltip.create(Component.literal("Stop resizing and keep the build as it was")))
 			.build());
+		// Placed by updateCancelButtons: top left, after the others that show.
+		undo = addRenderableWidget(Button.builder(iconLabel(UNDO, ChatFormatting.YELLOW), button -> sendCommand("vcs undo"))
+			.bounds(GAP, 6, font.width(UNDO) + BUTTON_PADDING, 20)
+			.build());
+		undoTooltipFor = null;
 		updateDiff();
 		updateCancelButtons();
 		// Clickable but not drawn with the other widgets: they go over the previews, so the grid draws them after its cells.
@@ -479,6 +493,14 @@ public final class BuildBrowserScreen extends Screen {
 			cancelCreateTooltipFor = creating;
 			cancelCreate.setTooltip(Tooltip.create(Component.literal("Stop creating " + creating)));
 		}
+		if (undo != null) {
+			UndoPayload undoable = ClientUndo.available();
+			undo.visible = undoable != null;
+			if (undoable != null && !undoable.equals(undoTooltipFor)) {
+				undoTooltipFor = undoable;
+				undo.setTooltip(Tooltip.create(Component.literal("Undo pasting of " + undoable.build() + " copy")));
+			}
+		}
 		// Left to right, each as wide as its label, unless the buttons on the right leave less room; then shrunk alike to share it.
 		List<Button> shown = topLeftButtons().stream().filter(button -> button.visible).toList();
 		if (shown.isEmpty()) {
@@ -505,7 +527,7 @@ public final class BuildBrowserScreen extends Screen {
 
 	/** The buttons of the top left corner, left to right, shown or not. */
 	private List<Button> topLeftButtons() {
-		return Stream.of(confirmPlace, cancelPlace, confirmResize, cancelResize, cancelCreate).filter(Objects::nonNull).toList();
+		return Stream.of(confirmPlace, cancelPlace, confirmResize, cancelResize, cancelCreate, undo).filter(Objects::nonNull).toList();
 	}
 
 	/** Why the box of {@code resizing} cannot be saved as it stands, or null when it can. */

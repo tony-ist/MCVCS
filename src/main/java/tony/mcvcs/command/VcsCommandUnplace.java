@@ -133,13 +133,29 @@ public final class VcsCommandUnplace {
 	 * unmodified {@code /vcs unplace} and {@code /vcs confirmUnplace} do.
 	 */
 	private static int remove(CommandSourceStack source, ServerPlayer player, BuildPlacement placement, boolean keep) {
+		if (!untrack(source, player, placement, keep)) {
+			return 0;
+		}
+		source.sendSuccess(() -> Component.literal(keep ? "Stopped tracking a copy of " : "Removed a copy of ")
+			.append(VcsMessages.placement(placement))
+			.append("; build ").append(VcsMessages.name(placement.build().name()))
+			.append(keep ? " is unchanged" : " is not removed"), false);
+		return 1;
+	}
+
+	/**
+	 * Takes {@code placement} out of its build, emptying its box unless {@code keep}, and tells every client; says
+	 * nothing to {@code source} unless it fails, which it reports and returns false for. Also how {@code /vcs undo}
+	 * takes back a placement.
+	 */
+	static boolean untrack(CommandSourceStack source, ServerPlayer player, BuildPlacement placement, boolean keep) {
 		MinecraftServer server = source.getServer();
 		BuildBox box = placement.box();
 		if (!keep) {
 			ServerLevel level = server.getLevel(placement.dimension());
 			if (level == null) {
 				source.sendFailure(VcsMessages.missingDimension(placement));
-				return 0;
+				return false;
 			}
 			// The way a checkout empties a box: without block updates.
 			BuildPlacer.clear(level, box);
@@ -151,7 +167,7 @@ public final class VcsCommandUnplace {
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to unplace '{}' for {}", placement.label(), player.getGameProfile().name(), e);
 			source.sendFailure(Component.literal("Failed to remove copy: " + e.getMessage()));
-			return 0;
+			return false;
 		}
 		MCVCS.LOGGER.info("{} unplaced '{}' at {}, {}", player.getGameProfile().name(), placement.label(), box.min().toShortString(),
 			keep ? "leaving its blocks" : "emptying its box");
@@ -170,12 +186,7 @@ public final class VcsCommandUnplace {
 		}
 		// The placement is gone for every client, and for whoever had it selected.
 		BuildSync.broadcast(server);
-
-		source.sendSuccess(() -> Component.literal(keep ? "Stopped tracking a copy of " : "Removed a copy of ")
-			.append(VcsMessages.placement(placement))
-			.append("; build ").append(VcsMessages.name(placement.build().name()))
-			.append(keep ? " is unchanged" : " is not removed"), false);
-		return 1;
+		return true;
 	}
 
 	/**

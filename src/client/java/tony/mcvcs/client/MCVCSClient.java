@@ -12,6 +12,7 @@ import tony.mcvcs.client.diff.DiffHighlightRenderer;
 import tony.mcvcs.client.diff.DiffManager;
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.label.BuildLabelRenderer;
+import tony.mcvcs.client.place.ClientUndo;
 import tony.mcvcs.client.place.PlacePreviewBlocks;
 import tony.mcvcs.client.place.PlacePreviewHint;
 import tony.mcvcs.client.place.PlacePreviewKeys;
@@ -40,6 +41,7 @@ public class MCVCSClient implements ClientModInitializer {
 		PlacePreviewRenderer.register();
 		PlacePreviewBlocks.register();
 		PlacePreviewHint.register();
+		ClientUndo.register();
 		ClientResize.register();
 		ResizeRenderer.register();
 		BuildLabelRenderer.register();

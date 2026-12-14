@@ -28,6 +28,7 @@ import tony.mcvcs.build.Placement;
  * <li>{@code /vcs create <buildname> [copyname] [-b]} and {@code /vcs cancelCreate}: {@link VcsCommandCreate}</li>
  * <li>{@code /vcs place <buildname> [version | label | latest] [copyname [-f] | -p]}, {@code /vcs confirmPlace [-f]} and
  * {@code /vcs cancelPlace}: {@link VcsCommandPlace}</li>
+ * <li>{@code /vcs undo}: {@link VcsCommandUndo}</li>
  * <li>{@code /vcs unplace [-k]} and {@code /vcs confirmUnplace}: {@link VcsCommandUnplace}</li>
  * <li>{@code /vcs select [buildname [copyname]]}: {@link VcsCommandSelect}</li>
  * <li>{@code /vcs builds}: {@link VcsCommandBuilds}</li>
@@ -67,6 +68,7 @@ public final class VcsCommand {
 		VcsCommandDelete.register();
 		VcsCommandUnplace.register();
 		VcsCommandPlace.register();
+		VcsCommandUndo.register();
 		VcsCommandResize.register();
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
 			dispatcher.register(Commands.literal("vcs")
@@ -108,6 +110,8 @@ public final class VcsCommand {
 						.executes(context -> VcsCommandPlace.confirm(context.getSource(), true))))
 				.then(sub(VcsCommandPlace.CANCEL_HELP)
 					.executes(context -> VcsCommandPlace.cancel(context.getSource())))
+				.then(sub(VcsCommandUndo.HELP)
+					.executes(context -> VcsCommandUndo.run(context.getSource())))
 				.then(sub(VcsCommandUnplace.HELP)
 					.executes(context -> VcsCommandUnplace.run(context.getSource(), false, false))
 					.then(Commands.literal(VcsCommandUnplace.KEEP)
