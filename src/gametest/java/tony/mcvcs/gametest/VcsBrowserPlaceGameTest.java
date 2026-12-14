@@ -18,6 +18,8 @@ import static tony.mcvcs.gametest.BrowserTestSupport.waitForReady;
 import static tony.mcvcs.gametest.VcsTestSupport.runCommand;
 
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import org.lwjgl.glfw.GLFW;
 
@@ -28,9 +30,9 @@ import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 
 /**
- * A cell's Place button starts {@code /vcs place} of its build: straight away for a build with one version, after
- * asking which, newest first, for one with several. While a copy is being placed, the overlay's top left corner shows
- * Confirm place and Cancel place, which drops the copy.
+ * A cell's Place button starts {@code /vcs place} of its build after asking which version, newest first, even for a
+ * build with one; ticking Overlapping paste there pastes it instead. While a copy is being placed, the overlay's top
+ * left corner shows Confirm place and Cancel place, which drops the copy.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsBrowserPlaceGameTest extends VcsGameTest {
@@ -48,10 +50,12 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 				throw new AssertionError("Expected no Confirm place button while nothing is being placed");
 			}
 
-			// The hall has only one version, so Place closes the overlay and starts placing it straight away.
+			// The hall has only one version, but Place still asks, since the window is where pasting is ticked.
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
+			context.waitForScreen(VersionPickerScreen.class);
+			clickVersion(context, 1);
 			context.waitFor(client -> client.screen == null);
-			waitForPlacing(context, HALL + "/p2", 1);
+			waitForPlacing(context, HALL + "/p2", 1, false);
 			// While it is being placed, the overlay shows Confirm place in its top left corner and Cancel place right of it,
 			// which drops the copy and hides both.
 			open(context);
@@ -80,7 +84,7 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			context.waitForScreen(VersionPickerScreen.class);
 			clickVersion(context, 1);
 			context.waitFor(client -> client.screen == null);
-			waitForPlacing(context, TOWER + "/p2", 1);
+			waitForPlacing(context, TOWER + "/p2", 1, false);
 			// The copy hangs below the player's feet, so they look down at it.
 			context.runOnClient(client -> client.player.setXRot(90.0f));
 			context.waitTicks(5);
@@ -89,14 +93,50 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			runCommand(context, "vcs confirmPlace -f");
 			context.waitFor(client -> ClientPlacements.all().stream().filter(placement -> placement.build().equals(TOWER)).count() == 2);
 			context.runOnClient(client -> client.player.setXRot(0.0f));
+
+			// Ticking Overlapping paste starts a paste instead, named after the build alone, as no copy is made.
+			open(context);
+			clickButton(context, HALL, BuildBrowserScreen.PLACE);
+			context.waitForScreen(VersionPickerScreen.class);
+			clickPaste(context);
+			context.waitFor(client -> client.screen instanceof VersionPickerScreen screen
+				&& screen.widgetOf(VersionPickerScreen.PASTE) instanceof Checkbox checkbox && checkbox.selected());
+			screenshot(context, "mcvcs-builds-overlay-versions-paste");
+			clickVersion(context, 1);
+			context.waitFor(client -> client.screen == null);
+			waitForPlacing(context, HALL, 1, true);
+			runCommand(context, "vcs cancelPlace");
+			context.waitFor(client -> PreviewManager.place() == null);
+
+			// The next window starts unticked again.
+			open(context);
+			clickButton(context, HALL, BuildBrowserScreen.PLACE);
+			context.waitForScreen(VersionPickerScreen.class);
+			if (!context.computeOnClient(client -> client.screen instanceof VersionPickerScreen screen
+				&& screen.widgetOf(VersionPickerScreen.PASTE) instanceof Checkbox checkbox && !checkbox.selected())) {
+				throw new AssertionError("Expected Overlapping paste to start unticked");
+			}
+			context.setScreen(() -> null);
 		});
 	}
 
-	private static void waitForPlacing(ClientGameTestContext context, String label, int version) {
+	private static void waitForPlacing(ClientGameTestContext context, String label, int version, boolean paste) {
 		context.waitFor(client -> {
 			PlacePreview place = PreviewManager.place();
-			return place != null && place.name().equals(label) && place.version() == version;
+			return place != null && place.name().equals(label) && place.version() == version && place.paste() == paste;
 		});
+	}
+
+	/** Clicks the paste checkbox in the version picker. */
+	private static void clickPaste(ClientGameTestContext context) {
+		ScreenRectangle box = context.computeOnClient(client -> {
+			AbstractWidget found = client.screen instanceof VersionPickerScreen screen ? screen.widgetOf(VersionPickerScreen.PASTE) : null;
+			if (found == null) {
+				throw new AssertionError("Expected a paste checkbox on " + client.screen);
+			}
+			return found.getRectangle();
+		});
+		clickCentre(context, box);
 	}
 
 	/** Clicks the cell of version {@code version} in the version picker. */

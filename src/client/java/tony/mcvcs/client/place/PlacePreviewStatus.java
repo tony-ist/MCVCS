@@ -10,8 +10,10 @@ import net.minecraft.world.level.Level;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
+import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.ClientPlacement;
+import tony.mcvcs.build.Orientation;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,7 +23,8 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Every reason the server refuses is checked here, against what the client already knows: the world's build height,
  * which the copy may not stick out of, the placements it was sent, which may never be overlapped, and the blocks
- * around it, which are only overwritten with {@code -f}. The
+ * around it, which are only overwritten with {@code -f}. A copy to be pasted ({@code -p}) may overlap placements, and
+ * only the blocks where its own non-air blocks would go count as in the way, with no {@code -f} to overwrite them. The
  * server checks again when the placement is confirmed and has the last word; this is only a light ahead of the
  * command.
  * <p>
@@ -41,6 +44,8 @@ public final class PlacePreviewStatus {
 	private static volatile @Nullable Status status;
 	/** Ticks since the blocks in the way were last counted. */
 	private static int sinceCount;
+	/** Which way the copy faced when the blocks in the way were last counted. */
+	private static Orientation orientation = Orientation.NONE;
 
 	/**
 	 * @param box         where the copy stands, so a status is never read for a box it was not worked out for
@@ -119,13 +124,46 @@ public final class PlacePreviewStatus {
 		// The overlap is cheap enough to ask about every time; the blocks inside the box are counted again on a move
 		// and now and then while it stands still.
 		int inTheWay;
-		if (previous != null && previous.box().equals(box) && ++sinceCount < RECOUNT_TICKS) {
+		// A copy turned in place keeps its box when it is square, but not which of its blocks land where.
+		if (previous != null && previous.box().equals(box) && preview.orientation().equals(orientation) && ++sinceCount < RECOUNT_TICKS) {
 			inTheWay = previous.inTheWay();
 		} else {
-			inTheWay = inTheWay(level, box);
+			inTheWay = preview.paste() ? underPasted(level, preview) : inTheWay(level, box);
+			orientation = preview.orientation();
 			sinceCount = 0;
 		}
-		status = new Status(box, overlapping(box, level.dimension()), inTheWay, preview.force(), Height.of(box, level));
+		// A paste goes inside other placements as readily as anywhere else.
+		String overlapping = preview.paste() ? null : overlapping(box, level.dimension());
+		status = new Status(box, overlapping, inTheWay, preview.force(), Height.of(box, level));
+	}
+
+	/**
+	 * How many blocks stand where the copy to be pasted would set one of its own, which are all its blocks but air;
+	 * 0 when it is too big to be worth counting.
+	 */
+	private static int underPasted(ClientLevel level, PlacePreview preview) {
+		BuildBox box = preview.box();
+		if (box.volume() > SCAN_LIMIT) {
+			return 0;
+		}
+		BoxSnapshot unturned = preview.unturned();
+		Orientation orientation = preview.orientation();
+		// The unturned blocks start at (0, 0, 0); turned, they span this box, whose minimum corner goes on the copy's.
+		BuildBox turned = orientation.apply(unturned.box());
+		BlockPos shift = box.min().subtract(turned.min());
+		BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+		int count = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(unturned.box().min(), unturned.box().max())) {
+			if (unturned.stateAt(pos).isAir()) {
+				continue;
+			}
+			BlockPos to = orientation.apply(pos);
+			at.set(to.getX() + shift.getX(), to.getY() + shift.getY(), to.getZ() + shift.getZ());
+			if (!level.getBlockState(at).isAir()) {
+				count++;
+			}
+		}
+		return count;
 	}
 
 	/** The label of the placement {@code box} intersects in {@code dimension}, or null if it intersects none. */

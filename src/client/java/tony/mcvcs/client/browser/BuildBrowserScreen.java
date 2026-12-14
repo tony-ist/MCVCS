@@ -37,6 +37,7 @@ import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.config.ClientConfigScreen;
 import tony.mcvcs.client.diff.DiffManager;
 import tony.mcvcs.client.place.PlacePreviewKeys;
+import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.client.selection.PendingClickHighlight;
@@ -51,8 +52,8 @@ import tony.mcvcs.network.VersionCheck;
  * <p>
  * Hovering a cell swaps its preview for three buttons, each closing the overlay and running a command as if typed:
  * {@code Select} runs {@code /vcs select} for the build, {@code TP} runs {@code /vcs tp} to it, and {@code Place} runs
- * {@code /vcs place} for one of its versions, so the copy shows up where the player stands, ready to be lined up; a
- * build with several versions first asks which, see {@link VersionPickerScreen}. A build with no placements has the first two greyed out; for one with several, they first ask which placement
+ * {@code /vcs place} for one of its versions, so the copy shows up where the player stands, ready to be lined up; it
+ * first asks which version, and whether to paste it, see {@link VersionPickerScreen}. A build with no placements has the first two greyed out; for one with several, they first ask which placement
  * is meant, see {@link PlacementPickerScreen}. Three dots in the hovered cell's top right corner open a menu whose
  * {@code Rename} asks for a new name, see {@link RenameBuildScreen}, whose {@code Label} labels one of its versions, see
  * {@link LabelScreen}, and whose {@code Delete} asks whether to delete
@@ -463,13 +464,15 @@ public final class BuildBrowserScreen extends Screen {
 		}
 		String refusal = placing ? PlacePreviewKeys.refusal() : null;
 		confirmPlace.active = refusal == null;
-		String refusalKey = refusal == null ? "" : refusal;
+		PlacePreview preview = PreviewManager.place();
+		boolean pasting = preview != null && preview.paste();
+		String refusalKey = (pasting ? "paste:" : "") + (refusal == null ? "" : refusal);
 		if (!refusalKey.equals(confirmPlaceTooltipFor)) {
 			confirmPlaceTooltipFor = refusalKey;
 			// The check is greyed out with the rest of the label while the copy cannot be placed.
 			confirmPlace.setMessage(refusal == null ? iconLabel(CONFIRM_PLACE, ChatFormatting.GREEN) : Component.literal(CONFIRM_PLACE));
 			confirmPlace.setTooltip(Tooltip.create(refusal == null
-				? Component.literal("Place the copy where it is shown")
+				? Component.literal(pasting ? "Paste the blocks where they are shown" : "Place the copy where it is shown")
 				: Component.literal(PlacePreviewKeys.REFUSED + refusal).withStyle(ChatFormatting.RED)));
 		}
 		if (creating != null && !creating.equals(cancelCreateTooltipFor)) {
@@ -905,19 +908,15 @@ public final class BuildBrowserScreen extends Screen {
 	}
 
 	/**
-	 * Starts {@code /vcs place} for the build the buttons are on: straight away for its only version, otherwise once
-	 * {@link VersionPickerScreen} is told which.
+	 * Starts {@code /vcs place} for the build the buttons are on, once {@link VersionPickerScreen} is told which version
+	 * and whether to paste it. Asked even of a build with only one version, the window being where pasting is ticked.
 	 */
 	private void choosePlace() {
 		BuildSummary build = buttonsFor;
 		if (build == null || minecraft == null) {
 			return;
 		}
-		if (build.versions().size() > 1) {
-			minecraft.setScreen(new VersionPickerScreen(this, build));
-		} else {
-			run(target -> List.of(VersionPickerScreen.placeCommand(target, target.latest())));
-		}
+		minecraft.setScreen(new VersionPickerScreen(this, build));
 	}
 
 	/** Closes the overlay and runs the commands {@code commands} makes for the build the buttons are on, in order, as if typed. */

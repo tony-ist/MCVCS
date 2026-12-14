@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 
 /**
@@ -31,13 +32,14 @@ public final class PlacePreviewHint {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.OVERLAY_MESSAGE, MCVCS.id("place_preview_hint"), PlacePreviewHint::extract);
 	}
 
-	/** E.g. {@code Hold Left Alt and scroll to move · Numpad 5 to place}, the keys in green. */
+	/** E.g. {@code Hold Left Alt and scroll to move · Numpad 5 to place}, the keys in green; {@code to paste} for a paste. */
 	public static Component message() {
+		PlacePreview preview = PreviewManager.place();
 		return Component.literal("Hold ")
 			.append(PlacePreviewKeys.keyName(PlacePreviewKeys.SCROLL).copy().withStyle(ChatFormatting.GREEN))
 			.append(" and scroll to move · ")
 			.append(PlacePreviewKeys.keyName(PlacePreviewKeys.CONFIRM).copy().withStyle(ChatFormatting.GREEN))
-			.append(" to place");
+			.append(preview != null && preview.paste() ? " to paste" : " to place");
 	}
 
 	/** E.g. {@code Hold Left Control and scroll to turn, or left-click a side to mirror}, the key in green. */

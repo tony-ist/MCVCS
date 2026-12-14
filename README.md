@@ -82,9 +82,10 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 
 ### Copies
 
-- `/vcs place <buildname> [version|label|latest] [copyname] [-f]`\
+- `/vcs place <buildname> [version|label|latest] [copyname [-f] | -p]`\
   Shows a copy of the build where you stand. Move it with the numpad keys or `Left Alt` + scroll, turn it with `Left Control` + scroll, or mirror it by holding `Left Control` and left-clicking a side of it. Then press numpad `5` or run `/vcs confirmPlace` to place it.
   - `-f`: allows placing over existing blocks, overwriting them.
+  - `-p`: pastes the blocks like WorldEdit's `//paste -a` instead of making a copy. Air is skipped, so it can go inside or across other builds, where the blocks become their unsaved changes. Refuses if any block is in the way. In the builds screen, tick **Overlapping paste** in the **Place** window.
 - `/vcs confirmPlace [-f]`\
   Places the copy and selects it.
   - `-f`: allows placing over existing blocks, overwriting them.
@@ -226,7 +227,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
-- Place a build inside a build but dont track it 
+- Delete function should be only for admins of the server
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save and place

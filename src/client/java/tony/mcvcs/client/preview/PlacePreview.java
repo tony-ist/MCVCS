@@ -23,21 +23,23 @@ import tony.mcvcs.build.Orientation;
  * @param dimension   the dimension it stands in
  * @param box         where it stands right now
  * @param force       whether the {@code /vcs place} was given {@code -f}, so blocks standing in the way do not refuse it
+ * @param paste       whether the {@code /vcs place} was given {@code -p}, so the copy's blocks are pasted without its
+ *                    air instead of becoming a copy that is tracked
  * @param unturned    the blocks as the server sent them, in a box starting at {@code (0, 0, 0)}; the same snapshot
  *                    however the copy is moved or turned, so it tells one copy from another
  * @param orientation which way the copy faces now, against the way the build was saved
  */
-public record PlacePreview(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean force,
+public record PlacePreview(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean force, boolean paste,
 						   BoxSnapshot unturned, Orientation orientation) {
 	/** A copy as it first arrives, facing the way the build was saved. */
-	public PlacePreview(ClientPreview blocks, boolean force) {
-		this(blocks.name(), blocks.version(), blocks.dimension(), blocks.box(), force,
+	public PlacePreview(ClientPreview blocks, boolean force, boolean paste) {
+		this(blocks.name(), blocks.version(), blocks.dimension(), blocks.box(), force, paste,
 			new BoxSnapshot(blocks.box().relativeTo(blocks.box().min()), blocks.blocks(), Int2ObjectMaps.emptyMap()), Orientation.NONE);
 	}
 
 	/** The same copy drawn with its minimum corner at {@code min} instead. */
 	public PlacePreview movedTo(BlockPos min) {
-		return new PlacePreview(name, version, dimension, sized(box, min), force, unturned, orientation);
+		return new PlacePreview(name, version, dimension, sized(box, min), force, paste, unturned, orientation);
 	}
 
 	/**
@@ -48,7 +50,7 @@ public record PlacePreview(String name, int version, ResourceKey<Level> dimensio
 	public PlacePreview turnedTo(Orientation orientation) {
 		BuildBox turned = orientation.apply(unturned.box());
 		BlockPos min = box.min().offset(shift(box.sizeX(), turned.sizeX()), 0, shift(box.sizeZ(), turned.sizeZ()));
-		return new PlacePreview(name, version, dimension, sized(turned, min), force, unturned, orientation);
+		return new PlacePreview(name, version, dimension, sized(turned, min), force, paste, unturned, orientation);
 	}
 
 	/**

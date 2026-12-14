@@ -74,12 +74,14 @@ public final class PreviewSender {
 	 * version's own size, so its blocks fill it exactly. They are sent unturned: the client turns and mirrors the copy
 	 * itself, see {@link PlacePreviewTurnPayload}.
 	 *
-	 * @param label how the placement would be named, e.g. {@code tower/p2}
+	 * @param label how the placement would be named, e.g. {@code tower/p2}, or the build's name for a paste
 	 * @param force whether the command was given {@code -f}, which the client needs to colour the box
+	 * @param paste whether the command was given {@code -p}, which the client needs to colour the box too
 	 */
-	public static void sendPlace(ServerPlayer player, String label, int version, ResourceKey<Level> dimension, BuildBox box, Schematic schematic, boolean force) {
+	public static void sendPlace(ServerPlayer player, String label, int version, ResourceKey<Level> dimension, BuildBox box, Schematic schematic,
+		boolean force, boolean paste) {
 		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, box, Orientation.NONE);
-		ServerPlayNetworking.send(player, new PlacePreviewBeginPayload(label, version, dimension, box, force));
+		ServerPlayNetworking.send(player, new PlacePreviewBeginPayload(label, version, dimension, box, force, paste));
 		stream(player, snapshot);
 	}
 

@@ -26,7 +26,7 @@ import tony.mcvcs.build.Placement;
  * the work.
  * <ul>
  * <li>{@code /vcs create <buildname> [copyname] [-b]} and {@code /vcs cancelCreate}: {@link VcsCommandCreate}</li>
- * <li>{@code /vcs place <buildname> [version | label | latest] [copyname] [-f]}, {@code /vcs confirmPlace [-f]} and
+ * <li>{@code /vcs place <buildname> [version | label | latest] [copyname [-f] | -p]}, {@code /vcs confirmPlace [-f]} and
  * {@code /vcs cancelPlace}: {@link VcsCommandPlace}</li>
  * <li>{@code /vcs unplace [-k]} and {@code /vcs confirmUnplace}: {@link VcsCommandUnplace}</li>
  * <li>{@code /vcs select [buildname [copyname]]}: {@link VcsCommandSelect}</li>
@@ -93,11 +93,14 @@ public final class VcsCommand {
 					.then(Commands.argument("buildname", StringArgumentType.word())
 						.suggests((context, builder) -> SharedSuggestionProvider.suggest(BuildRegistry.names(context.getSource().getServer()), builder))
 						.executes(context -> place(context, LATEST_VERSION, null, false))
+						.then(pasteOf(LATEST_VERSION))
 						.then(Commands.literal("latest")
 							.executes(context -> place(context, LATEST_VERSION, null, false))
+							.then(pasteOf(LATEST_VERSION))
 							.then(placementOf(LATEST_VERSION)))
 						.then(VersionRef.argument(VcsCommand::namedBuild)
 							.executes(context -> place(context, ARGUMENT_VERSION, null, false))
+							.then(pasteOf(ARGUMENT_VERSION))
 							.then(placementOf(ARGUMENT_VERSION)))))
 				.then(sub(VcsCommandPlace.CONFIRM_HELP)
 					.executes(context -> VcsCommandPlace.confirm(context.getSource(), false))
@@ -238,6 +241,15 @@ public final class VcsCommand {
 			.executes(context -> place(context, version, StringArgumentType.getString(context, "copyname"), false))
 			.then(Commands.literal(FORCE)
 				.executes(context -> place(context, version, StringArgumentType.getString(context, "copyname"), true)));
+	}
+
+	/**
+	 * The {@code -p} of {@code /vcs place}, in place of a placement name, under the version that was given or none.
+	 * Brigadier tries literals before arguments, so it wins over a version or placement name in the same place.
+	 */
+	private static LiteralArgumentBuilder<CommandSourceStack> pasteOf(VersionSource version) {
+		return Commands.literal(VcsCommandPlace.PASTE)
+			.executes(context -> VcsCommandPlace.runPaste(context.getSource(), StringArgumentType.getString(context, "buildname"), version.of(context)));
 	}
 
 	private static int place(CommandContext<CommandSourceStack> context, VersionSource version, String placementName, boolean force) throws CommandSyntaxException {

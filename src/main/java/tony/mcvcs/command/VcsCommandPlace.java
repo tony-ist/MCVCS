@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
@@ -56,8 +57,17 @@ import tony.mcvcs.network.PreviewSender;
  * checked out on its own, and a commit from it saves the build's next version like a commit from any other.
  * Placements may never overlap, and blocks already standing in the way are refused unless {@link VcsCommand#FORCE}
  * is given, which overwrites them for good.
+ * <p>
+ * With {@link #PASTE} instead of a placement name the copy is pasted the way WorldEdit's {@code //paste -a} pastes:
+ * only the version's blocks that are not air go into the world, and no placement is made, so nothing tracks them.
+ * It may stand inside or across other placements, whose unsaved changes the pasted blocks then become, but it never
+ * overwrites a block: one non-air block where a pasted block would go refuses the whole paste, and {@code -f} does not
+ * change that.
  */
 public final class VcsCommandPlace {
+	/** Flag that pastes the version's blocks instead of placing a tracked copy, see above. */
+	public static final String PASTE = "-p";
+
 	/** What each player's last {@code /vcs place} is waiting to put down, by player UUID. */
 	private static final Map<UUID, Pending> PENDING = new HashMap<>();
 
@@ -66,7 +76,8 @@ public final class VcsCommandPlace {
 	 * {@link #orientation} ever change, as the player moves, turns and mirrors the preview, and the box always keeps
 	 * the size of the version's {@link #extent} turned that way.
 	 *
-	 * @param extent the version's extent in build space, which the box is that turned
+	 * @param placement the name the placement will have, or null for a {@link #PASTE}, which makes none
+	 * @param extent    the version's extent in build space, which the box is that turned
 	 */
 	private record Pending(String build, int version, String placement, boolean force, ResourceKey<Level> dimension, BuildBox extent,
 		Orientation orientation, BuildBox box) {
@@ -78,15 +89,21 @@ public final class VcsCommandPlace {
 			return new Pending(build, version, placement, force, dimension, extent, orientation, sized(orientation.apply(extent), min));
 		}
 
+		boolean paste() {
+			return placement == null;
+		}
+
 		String label() {
-			return build + Build.LABEL_SEPARATOR + placement;
+			return paste() ? build : build + Build.LABEL_SEPARATOR + placement;
 		}
 	}
 
-	static final VcsHelp HELP = new VcsHelp("place", "/vcs place <buildname> [version | label | latest] [copyname] [" + VcsCommand.FORCE + "]",
+	static final VcsHelp HELP = new VcsHelp("place",
+		"/vcs place <buildname> [version | label | latest] [copyname [" + VcsCommand.FORCE + "] | " + PASTE + "]",
 		"put another copy of a build in the world",
 		"Shows a copy of the build where you stand. Hold Left Alt and scroll to move it, or use Numpad 8, 2, 4, 6, 7 and 9. Hold Left Control (sprint) and scroll to turn it, or hold it and left-click a side of the copy to mirror it. Press Numpad 5 or run `/vcs confirmPlace` to place it, or `/vcs cancelPlace` to drop it. Each copy can be changed, saved and loaded on its own.",
-		new VcsHelp.Key(VcsCommand.FORCE, "overwrite the blocks where the copy goes"));
+		new VcsHelp.Key(VcsCommand.FORCE, "overwrite the blocks where the copy goes"),
+		new VcsHelp.Key(PASTE, "paste only the blocks, like WorldEdit, without making a copy: they can go inside other builds and are not tracked on their own, and air is skipped. Refuses if any block is in the way"));
 	static final VcsHelp CONFIRM_HELP = new VcsHelp("confirmPlace", "/vcs confirmPlace [" + VcsCommand.FORCE + "]",
 		"place the copy from `/vcs place`",
 		"Places the copy from `/vcs place` where you moved it, and selects it. Refuses if it is too high or too low, overlaps another copy, or blocks are in the way.",
@@ -104,6 +121,47 @@ public final class VcsCommandPlace {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PENDING.remove(handler.player.getUUID()));
 		ServerPlayNetworking.registerGlobalReceiver(PlacePreviewMovePayload.TYPE, (payload, context) -> move(context.player(), payload.min()));
 		ServerPlayNetworking.registerGlobalReceiver(PlacePreviewTurnPayload.TYPE, (payload, context) -> turn(context.player(), payload.min(), payload.orientation()));
+	}
+
+	/**
+	 * {@code /vcs place <buildname> [version] -p}: shows the version to be pasted rather than placed, see {@link #PASTE}.
+	 *
+	 * @param version the version to paste, by number or tag, or {@link VersionRef#DEFAULT} for the build's latest one
+	 */
+	static int runPaste(CommandSourceStack source, String buildName, VersionRef version) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		Optional<Build> found = BuildRegistry.find(source.getServer(), buildName);
+		if (found.isEmpty()) {
+			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+			return 0;
+		}
+		Build build = found.get();
+		Optional<Integer> resolved = version.resolve(source, build, build.version());
+		if (resolved.isEmpty()) {
+			return 0;
+		}
+		int pasted = resolved.get();
+
+		ServerLevel level = player.level();
+		BuildBox box = atFeet(build.extent(pasted), player.blockPosition());
+		Schematic schematic = read(source, buildName, pasted, player);
+		if (schematic == null) {
+			return 0;
+		}
+		if (!PreviewSender.canSendPlace(player)) {
+			return paste(source, player, level, build, pasted, box, Orientation.NONE, schematic);
+		}
+
+		PENDING.put(player.getUUID(), new Pending(buildName, pasted, null, false, level.dimension(), build.extent(pasted), Orientation.NONE, box));
+		PreviewSender.sendPlace(player, buildName, pasted, level.dimension(), box, schematic, false, true);
+		MCVCS.LOGGER.info("{} is pasting build '{}' v{}, previewed at {} in {}",
+			player.getGameProfile().name(), buildName, pasted, box.min().toShortString(), level.dimension().identifier());
+
+		source.sendSuccess(() -> Component.literal("Showing ").append(VcsMessages.name(buildName))
+			.append(" " + build.versionLabel(pasted) + " to paste (" + VcsMessages.size(box) + ")")
+			.append("; hold Left Alt and scroll to move it, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmPlace"))
+			.append(" to paste it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"), false);
+		return 1;
 	}
 
 	/**
@@ -148,7 +206,7 @@ public final class VcsCommandPlace {
 
 		// A second /vcs place replaces whatever the first one was still showing, preview and all.
 		PENDING.put(player.getUUID(), new Pending(buildName, placed, name, force, level.dimension(), build.extent(placed), Orientation.NONE, box));
-		PreviewSender.sendPlace(player, buildName + Build.LABEL_SEPARATOR + name, placed, level.dimension(), box, schematic, force);
+		PreviewSender.sendPlace(player, buildName + Build.LABEL_SEPARATOR + name, placed, level.dimension(), box, schematic, force, false);
 		MCVCS.LOGGER.info("{} is placing build '{}' v{} as placement '{}', previewed at {} in {}",
 			player.getGameProfile().name(), buildName, placed, name, box.min().toShortString(), level.dimension().identifier());
 
@@ -177,7 +235,7 @@ public final class VcsCommandPlace {
 			return 0;
 		}
 		Build build = found.get();
-		if (build.placement(pending.placement()).isPresent()) {
+		if (!pending.paste() && build.placement(pending.placement()).isPresent()) {
 			drop(player);
 			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(pending.build())).append(" already has a copy called ").append(VcsMessages.name(pending.placement())));
 			return 0;
@@ -198,7 +256,10 @@ public final class VcsCommandPlace {
 		if (schematic == null) {
 			return 0;
 		}
-		int result = place(source, player, level, build, pending.placement(), pending.version(), pending.box(), pending.orientation(), force || pending.force(), schematic);
+		// A paste never overwrites anything, so -f means nothing to it.
+		int result = pending.paste()
+			? paste(source, player, level, build, pending.version(), pending.box(), pending.orientation(), schematic)
+			: place(source, player, level, build, pending.placement(), pending.version(), pending.box(), pending.orientation(), force || pending.force(), schematic);
 		// A refused placement keeps the copy up, so it can be moved somewhere clear and confirmed again.
 		if (result == 1) {
 			drop(player);
@@ -279,13 +340,7 @@ public final class VcsCommandPlace {
 		BuildBox turned = orientation.apply(build.extent(placed));
 		BuildPlacement placement = new BuildPlacement(build, name, new Placement(level.dimension(), box.min().subtract(turned.min()), placed, orientation));
 
-		// Blocks outside the build height cannot be set, so the copy would be cut off.
-		if (box.max().getY() > level.getMaxY()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too high here; move it down"));
-			return 0;
-		}
-		if (box.min().getY() < level.getMinY()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too low here; move it up"));
+		if (!withinHeight(source, level, buildName, box)) {
 			return 0;
 		}
 		// Every block belongs to at most one placement, whatever is standing there.
@@ -335,6 +390,65 @@ public final class VcsCommandPlace {
 			return message;
 		}, false);
 		return 1;
+	}
+
+	/**
+	 * Puts the blocks of {@code schematic}, version {@code pasted} of {@code build}, turned {@code orientation}, into
+	 * {@code box}, skipping its air, as a {@link #PASTE}: no placement is made and nothing is selected. Refused if any
+	 * block that would be set is not air now, whoever's it is.
+	 */
+	private static int paste(CommandSourceStack source, ServerPlayer player, ServerLevel level, Build build, int pasted, BuildBox box,
+		Orientation orientation, Schematic schematic) {
+		String buildName = build.name();
+		if (!withinHeight(source, level, buildName, box)) {
+			return 0;
+		}
+
+		BoxSnapshot blocks;
+		try {
+			blocks = BoxSnapshot.ofSchematic(box, schematic, box, orientation);
+		} catch (IllegalArgumentException e) {
+			MCVCS.LOGGER.error("Failed to paste build '{}' v{} for {}", buildName, pasted, player.getGameProfile().name(), e);
+			source.sendFailure(Component.literal("Failed to paste: " + e.getMessage()));
+			return 0;
+		}
+		int count = 0;
+		int inTheWay = 0;
+		for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+			if (!blocks.stateAt(pos).isAir()) {
+				count++;
+				if (!level.getBlockState(pos).isAir()) {
+					inTheWay++;
+				}
+			}
+		}
+		if (inTheWay > 0) {
+			source.sendFailure(Component.literal("Pasting build ").append(VcsMessages.name(buildName)).append(" here would overwrite " + inTheWay
+				+ (inTheWay == 1 ? " block" : " blocks") + " in the way; move it somewhere clear"));
+			return 0;
+		}
+
+		BuildPlacer.paste(level, blocks);
+		MCVCS.LOGGER.info("{} pasted build '{}' v{} at {} in {}, {} blocks",
+			player.getGameProfile().name(), buildName, pasted, box.min().toShortString(), level.dimension().identifier(), count);
+		int pastedCount = count;
+		source.sendSuccess(() -> Component.literal("Pasted ").append(VcsMessages.name(buildName))
+			.append(" " + build.versionLabel(pasted) + " (" + pastedCount + (pastedCount == 1 ? " block" : " blocks") + ") at " + box.min().toShortString()), false);
+		return 1;
+	}
+
+	/** Whether {@code box} fits within the build height of {@code level}, reporting to {@code source} if it does not. */
+	private static boolean withinHeight(CommandSourceStack source, ServerLevel level, String buildName, BuildBox box) {
+		// Blocks outside the build height cannot be set, so the copy would be cut off.
+		if (box.max().getY() > level.getMaxY()) {
+			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too high here; move it down"));
+			return false;
+		}
+		if (box.min().getY() < level.getMinY()) {
+			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too low here; move it up"));
+			return false;
+		}
+		return true;
 	}
 
 	/**

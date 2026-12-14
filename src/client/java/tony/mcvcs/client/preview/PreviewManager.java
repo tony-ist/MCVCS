@@ -55,9 +55,9 @@ public final class PreviewManager {
 
 	public static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(PreviewBeginPayload.TYPE, (payload, context) ->
-			pending = new Pending(payload.name(), payload.version(), payload.dimension(), payload.box(), false, false));
+			pending = new Pending(payload.name(), payload.version(), payload.dimension(), payload.box(), false, false, false));
 		ClientPlayNetworking.registerGlobalReceiver(PlacePreviewBeginPayload.TYPE, (payload, context) ->
-			pending = new Pending(payload.label(), payload.version(), payload.dimension(), payload.box(), true, payload.force()));
+			pending = new Pending(payload.label(), payload.version(), payload.dimension(), payload.box(), true, payload.force(), payload.paste()));
 		ClientPlayNetworking.registerGlobalReceiver(PreviewBlocksPayload.TYPE, (payload, context) -> blocks(payload, context.client()));
 		ClientPlayNetworking.registerGlobalReceiver(PreviewClearPayload.TYPE, (payload, context) -> showVersion(null, context.client()));
 		ClientPlayNetworking.registerGlobalReceiver(PlacePreviewClearPayload.TYPE, (payload, context) -> showPlace(null));
@@ -156,7 +156,7 @@ public final class PreviewManager {
 		if (payload.last()) {
 			pending = null;
 			if (target.place) {
-				showPlace(new PlacePreview(target.build(), target.force));
+				showPlace(new PlacePreview(target.build(), target.force, target.paste));
 				PlacePreviewStatus.refresh(client);
 				PlacePreviewKeys.announce(client);
 			} else {
@@ -252,15 +252,18 @@ public final class PreviewManager {
 		/** Whether the slices belong to the copy a {@code /vcs place} is showing rather than to a version preview. */
 		private final boolean place;
 		private final boolean force;
+		/** Whether the copy is to be pasted rather than placed, see {@link PlacePreview#paste}. */
+		private final boolean paste;
 		private final BlockState[] blocks;
 
-		Pending(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean place, boolean force) {
+		Pending(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean place, boolean force, boolean paste) {
 			this.name = name;
 			this.version = version;
 			this.dimension = dimension;
 			this.box = box;
 			this.place = place;
 			this.force = force;
+			this.paste = paste;
 			this.blocks = new BlockState[Math.toIntExact(box.volume())];
 			Arrays.fill(blocks, Blocks.AIR.defaultBlockState());
 		}

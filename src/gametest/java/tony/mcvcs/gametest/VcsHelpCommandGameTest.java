@@ -43,12 +43,12 @@ public class VcsHelpCommandGameTest extends VcsGameTest {
 		try (TestSingleplayerContext singleplayer = context.worldBuilder().adjustSettings(settings -> settings.setAllowCommands(true)).create()) {
 			singleplayer.getClientLevel().waitForChunksRender();
 
-			// Header, usage, details and one line for -f.
+			// Header, usage, details and a line each for -f and -p.
 			List<Component> place = help(context, "vcs place -h");
-			if (place.size() != 4) {
-				throw new AssertionError("Expected a header, the usage, the details and one key but got " + strings(place));
+			if (place.size() != 5) {
+				throw new AssertionError("Expected a header, the usage, the details and two keys but got " + strings(place));
 			}
-			assertRun(place.get(1), "/vcs place <buildname> [version | label | latest] [copyname] [-f]", GOLD);
+			assertRun(place.get(1), "/vcs place <buildname> [version | label | latest] [copyname [-f] | -p]", GOLD);
 			assertRun(place.get(2), "/vcs confirmPlace", GREEN);
 			assertRun(place.get(2), "/vcs cancelPlace", GREEN);
 			assertNoBackticks(place.get(2));
@@ -56,6 +56,7 @@ public class VcsHelpCommandGameTest extends VcsGameTest {
 			if (!place.get(3).getString().startsWith("  -f: overwrite")) {
 				throw new AssertionError("Unexpected key line '" + place.get(3).getString() + "'");
 			}
+			assertRun(place.get(4), "  -p", GOLD);
 			openChat(context);
 			screenshotLastFrame(context, "mcvcs-vcs-help-place");
 			context.setScreen(() -> null);

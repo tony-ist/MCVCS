@@ -25,8 +25,11 @@ import io.netty.buffer.ByteBuf;
  * @param dimension the world the copy would stand in
  * @param box       where it stands right now, before the player moves it
  * @param force     whether the command was given {@code -f}, so blocks in the way do not stop the placement
+ * @param paste     whether the command was given {@code -p}, so the copy is pasted without its air rather than
+ *                  placed: it may overlap placements, and only its own blocks that are not air can be in the way
  */
-public record PlacePreviewBeginPayload(String label, int version, ResourceKey<Level> dimension, BuildBox box, boolean force) implements CustomPacketPayload {
+public record PlacePreviewBeginPayload(String label, int version, ResourceKey<Level> dimension, BuildBox box, boolean force, boolean paste)
+	implements CustomPacketPayload {
 	public static final Type<PlacePreviewBeginPayload> TYPE = new Type<>(MCVCS.id("place_preview_begin"));
 	public static final StreamCodec<ByteBuf, PlacePreviewBeginPayload> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.STRING_UTF8, PlacePreviewBeginPayload::label,
@@ -34,6 +37,7 @@ public record PlacePreviewBeginPayload(String label, int version, ResourceKey<Le
 		ResourceKey.streamCodec(Registries.DIMENSION), PlacePreviewBeginPayload::dimension,
 		BuildBox.STREAM_CODEC, PlacePreviewBeginPayload::box,
 		ByteBufCodecs.BOOL, PlacePreviewBeginPayload::force,
+		ByteBufCodecs.BOOL, PlacePreviewBeginPayload::paste,
 		PlacePreviewBeginPayload::new
 	);
 
