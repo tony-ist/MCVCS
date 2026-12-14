@@ -15,6 +15,8 @@ With the mod on your client you also get outlines and names over your builds, pr
 - Minecraft 26.1.2 with Fabric Loader and Fabric API
 - Cheats turned on (operator permission) to use the mod
 
+On a server, players need op level 2 to use the mod, and deleting builds needs op level 3 or higher. To let players do everything except delete, set `op-permission-level=2` in `server.properties` before giving them op, and set `"level": 4` for your admins in `ops.json`.
+
 ## Quick start
 
 1. Build something floating in the air.
@@ -44,7 +46,7 @@ Builds are shared by all single player worlds of one Minecraft instance: a build
 - `/vcs rename <buildname> <newname>`\
   Renames a build in all your worlds, keeping its versions, labels and copies.
 - `/vcs delete <buildname> [-c]`\
-  Deletes a build and all its saved versions, after you confirm with `/vcs confirmDelete`. Its blocks stay in the world. If the build is also used in other worlds, you are warned; its blocks there always stay.
+  Deletes a build and all its saved versions, after you confirm with `/vcs confirmDelete`. Its blocks stay in the world. If the build is also used in other worlds, you are warned; its blocks there always stay. On a server, only admins can delete builds.
   - `-c`: also clears its blocks from this world.
 - `/vcs confirmDelete`\
   Confirms the deletion. This can't be undone.
@@ -229,10 +231,10 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
-- Delete function should be only for admins of the server
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save
+- MCVCS chat messages should start with golden \[MCVCS\]
 - Stop spamming chat with useless messages
 - Integrate with discord uploader to upload mcvcs build via discord
 - Better changes: maybe not calculate diffs on every overlay load

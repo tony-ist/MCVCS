@@ -49,7 +49,10 @@ public final class VcsCommandDelete {
 	private record Pending(Build build, boolean clear) {
 	}
 
-	static final VcsHelp HELP = new VcsHelp("delete", "/vcs delete <buildname> [" + CLEAR + "]",
+	/** The subcommand's literal; the builds overlay looks for it to tell whether the server lets the player delete. */
+	public static final String NAME = "delete";
+
+	static final VcsHelp HELP = new VcsHelp(NAME, "/vcs " + NAME + " <buildname> [" + CLEAR + "]",
 		"delete a build and all its versions",
 		"Asks you to confirm with `/vcs confirmDelete`, then deletes the build and all its saved versions. Its blocks stay in the world unless you add " + CLEAR + ". Builds are shared by all your worlds, so it is deleted from all of them; blocks in other worlds always stay.",
 		new VcsHelp.Key(CLEAR, "also clear its blocks from this world"));

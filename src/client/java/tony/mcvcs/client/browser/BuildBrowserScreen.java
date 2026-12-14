@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -19,6 +20,8 @@ import net.minecraft.client.gui.screens.LoadingDotsText;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -42,6 +45,7 @@ import tony.mcvcs.client.preview.PlacePreview;
 import tony.mcvcs.client.preview.PreviewManager;
 import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.client.selection.PendingClickHighlight;
+import tony.mcvcs.command.VcsCommandDelete;
 import tony.mcvcs.network.BuildSummary;
 import tony.mcvcs.network.PlacementStatusPayload;
 import tony.mcvcs.network.UndoPayload;
@@ -59,7 +63,7 @@ import tony.mcvcs.network.VersionCheck;
  * is meant, see {@link PlacementPickerScreen}. Three dots in the hovered cell's top right corner open a menu whose
  * {@code Rename} asks for a new name, see {@link RenameBuildScreen}, whose {@code Label} labels one of its versions, see
  * {@link LabelScreen}, and whose {@code Delete} asks whether to delete
- * the build, see {@link DeleteBuildScreen}. A build bigger than
+ * the build, see {@link DeleteBuildScreen}; it is greyed out for a player below the op level deleting needs. A build bigger than
  * {@link ClientConfig.Settings#autoDownloadLimit} shows a placeholder instead of its preview until the cell is clicked
  * outside its buttons, which downloads the preview. Three dots in the top right corner open the header's menu, whose
  * {@code Deselect} runs {@code /vcs deselect}, whose {@code Resize} closes the overlay and runs {@code /vcs resize},
@@ -143,6 +147,8 @@ public final class BuildBrowserScreen extends Screen {
 	public static final String RENAME = "Rename";
 	public static final String LABEL_VERSION = "Labels";
 	public static final String DELETE = "Delete";
+	/** Tooltip of the greyed-out Delete for a player the server does not let delete builds. */
+	public static final String DELETE_DENIED = "Only server admins can delete builds";
 	/** Size of the three dots' button, and the space between it and the corner of the cell. */
 	private static final int MORE_WIDTH = 14;
 	private static final int MORE_HEIGHT = 10;
@@ -200,7 +206,7 @@ public final class BuildBrowserScreen extends Screen {
 	private final Button select = Button.builder(Component.literal(SELECT), button -> choose(PlacementPickerScreen.Action.SELECT)).build();
 	private final Button tp = Button.builder(Component.literal(TP), button -> choose(PlacementPickerScreen.Action.TP)).build();
 	private final Button place = Button.builder(Component.literal(PLACE), button -> choosePlace()).build();
-	private final Button more = new DotsButton(button -> menuFor = buttonsFor);
+	private final Button more = new DotsButton(button -> openMenu());
 	/** The menu's items, top to bottom; clicked by {@link #mouseClicked} itself, since they lie over the cell's other buttons. */
 	private final Button rename = Button.builder(Component.literal(RENAME), button -> openRename()).build();
 	private final Button label = Button.builder(Component.literal(LABEL_VERSION), button -> openLabel())
@@ -736,6 +742,27 @@ public final class BuildBrowserScreen extends Screen {
 
 	private List<Button> menuItems() {
 		return List.of(rename, label, delete);
+	}
+
+	/** Opens the menu of the build whose cell the buttons are on; its Delete is greyed out unless the server lets the player delete. */
+	private void openMenu() {
+		menuFor = buttonsFor;
+		boolean mayDelete = mayDelete();
+		delete.active = mayDelete;
+		delete.setTooltip(mayDelete ? null : Tooltip.create(Component.literal(DELETE_DENIED)));
+	}
+
+	/**
+	 * Whether the server lets this player delete builds. It sends each player only the commands they may run, so this
+	 * is whether {@code /vcs delete} is among them, see {@link tony.mcvcs.command.VcsCommand#DELETE_PERMISSION}.
+	 */
+	private boolean mayDelete() {
+		ClientPacketListener connection = minecraft == null ? null : minecraft.getConnection();
+		if (connection == null) {
+			return false;
+		}
+		CommandNode<ClientSuggestionProvider> vcs = connection.getCommands().getRoot().getChild("vcs");
+		return vcs != null && vcs.getChild(VcsCommandDelete.NAME) != null;
 	}
 
 	private void closeMenu() {

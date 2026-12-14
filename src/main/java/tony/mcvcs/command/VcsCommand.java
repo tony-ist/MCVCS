@@ -40,7 +40,8 @@ import tony.mcvcs.build.Placement;
  * <li>{@code /vcs fit [label]}: {@link VcsCommandFit}</li>
  * <li>{@code /vcs resize}, {@code /vcs confirmResize} and {@code /vcs cancelResize}: {@link VcsCommandResize}</li>
  * <li>{@code /vcs load <version | label | latest> [-f]}: {@link VcsCommandCheckout}</li>
- * <li>{@code /vcs delete <buildname> [-c]} and {@code /vcs confirmDelete}: {@link VcsCommandDelete}</li>
+ * <li>{@code /vcs delete <buildname> [-c]} and {@code /vcs confirmDelete}: {@link VcsCommandDelete}, only with
+ * {@link #DELETE_PERMISSION}</li>
  * <li>{@code /vcs rename <buildname> <newname>}: {@link VcsCommandRename}</li>
  * <li>{@code /vcs tp [buildname [copyname]]}: {@link VcsCommandTp}</li>
  * <li>{@code /vcs version}: {@link VcsCommandVersion}</li>
@@ -53,6 +54,11 @@ import tony.mcvcs.build.Placement;
 public final class VcsCommand {
 	/** Vanilla permission required to run the command (gamemasters = op level 2 / cheats). */
 	public static final PermissionCheck PERMISSION = Commands.LEVEL_GAMEMASTERS;
+	/**
+	 * Vanilla permission required to delete builds (admins = op level 3, the level of {@code /kick} and {@code /ban}), so
+	 * a server can let players use the rest at op level 2. Singleplayer with cheats on is level 4.
+	 */
+	public static final PermissionCheck DELETE_PERMISSION = Commands.LEVEL_ADMINS;
 	/**
 	 * The version a command falls back to when given none: the build's latest one for {@code place} and
 	 * {@code checkout}, the one the selected placement holds for {@code diff}, see {@link Placement#head}.
@@ -185,12 +191,14 @@ public final class VcsCommand {
 						.then(Commands.literal(FORCE)
 							.executes(context -> VcsCommandCheckout.run(context.getSource(), VersionRef.of(context), true)))))
 				.then(sub(VcsCommandDelete.HELP)
+					.requires(Commands.hasPermission(DELETE_PERMISSION))
 					.then(Commands.argument("buildname", StringArgumentType.word())
 						.suggests((context, builder) -> SharedSuggestionProvider.suggest(BuildRegistry.names(context.getSource().getServer()), builder))
 						.executes(context -> VcsCommandDelete.run(context.getSource(), StringArgumentType.getString(context, "buildname"), false))
 						.then(Commands.literal(VcsCommandDelete.CLEAR)
 							.executes(context -> VcsCommandDelete.run(context.getSource(), StringArgumentType.getString(context, "buildname"), true)))))
 				.then(sub(VcsCommandDelete.CONFIRM_HELP)
+					.requires(Commands.hasPermission(DELETE_PERMISSION))
 					.executes(context -> VcsCommandDelete.confirm(context.getSource())))
 				.then(sub(VcsCommandRename.HELP)
 					.then(Commands.argument("buildname", StringArgumentType.word())
