@@ -5,10 +5,10 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.command.VcsCommandPlace;
 import tony.mcvcs.network.BuildSummary;
 
@@ -86,17 +86,13 @@ public final class VersionPickerScreen extends VersionGridScreen {
 		return Component.literal((paste ? "Paste " : "Put ") + version.label() + " where you stand");
 	}
 
-	/** Closes the window and the overlay and runs {@code /vcs place} for {@code version}, as if typed. */
+	/** Closes the window and the overlay and runs {@code /vcs place} for {@code version}. */
 	@Override
 	protected void clicked(BuildSummary.Version version) {
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (minecraft != null) {
 			minecraft.setScreen(null);
 		}
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(placeCommand(build, version, paste));
-		}
+		OverlayCommandSender.run(placeCommand(build, version, paste));
 	}
 
 	/** The button or checkbox labelled {@code label}, for tests to click; null if there is none shown. */

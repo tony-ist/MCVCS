@@ -40,6 +40,7 @@
 			"tony.mcvcs.gametest.VcsClientConfigScreenGameTest",
 			"tony.mcvcs.gametest.VcsBuildsCommandGameTest",
 			"tony.mcvcs.gametest.VcsDeselectCommandGameTest",
+			"tony.mcvcs.gametest.VcsOverlayCommandGameTest",
 			"tony.mcvcs.gametest.VcsDeleteCommandGameTest",
 			"tony.mcvcs.gametest.VcsDeletePermissionGameTest",
 			"tony.mcvcs.gametest.VcsRenameCommandGameTest",

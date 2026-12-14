@@ -19,6 +19,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.network.BuildSummary;
 
@@ -304,15 +305,15 @@ public final class LabelScreen extends VersionGridScreen {
 	}
 
 	/**
-	 * Runs {@code /vcs unlabel} as if typed, leaving the window open; the label is hidden until the window opens again
-	 * with the build as the server has it then.
+	 * Runs {@code /vcs unlabel}, leaving the window open; the label is hidden until the window opens again with the
+	 * build as the server has it then.
 	 */
 	private void remove(String tag) {
 		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (player == null) {
 			return;
 		}
-		player.connection.sendCommand("vcs unlabel " + tag + " " + build.name());
+		OverlayCommandSender.run("vcs unlabel " + tag + " " + build.name());
 		BuildBrowser.refreshAfterCommand();
 		removed.add(tag);
 		if (tag.equals(editing)) {
@@ -323,9 +324,8 @@ public final class LabelScreen extends VersionGridScreen {
 	}
 
 	/**
-	 * Runs {@code /vcs label} as if typed, so the server checks the permission and the label and answers in chat the way
-	 * it does for the command, and empties the field, leaving the window open; it opens again with the build as the
-	 * server has it once the list arrives.
+	 * Runs {@code /vcs label}, so the server checks the permission and the label, and empties the field, leaving the
+	 * window open; it opens again with the build as the server has it once the list arrives.
 	 */
 	private void save() {
 		BuildSummary.Version version = chosen;
@@ -334,7 +334,7 @@ public final class LabelScreen extends VersionGridScreen {
 			return;
 		}
 		String replacing = editing;
-		player.connection.sendCommand("vcs label " + version.version() + " " + label + " " + build.name() + (replacing == null ? "" : " " + replacing));
+		OverlayCommandSender.run("vcs label " + version.version() + " " + label + " " + build.name() + (replacing == null ? "" : " " + replacing));
 		BuildBrowser.refreshAfterCommand();
 		if (replacing != null) {
 			removed.add(replacing);

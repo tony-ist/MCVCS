@@ -19,6 +19,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Orientation;
 import tony.mcvcs.client.place.PlacePreviewStatus.Status;
 import tony.mcvcs.client.preview.PlacePreview;
@@ -339,8 +340,7 @@ public final class PlacePreviewKeys {
 			player.sendOverlayMessage(Component.literal(REFUSED + reason).withStyle(ChatFormatting.RED));
 			return;
 		}
-		// Sent as if typed, so the server checks the permission and answers in chat the way it does for the command.
-		player.connection.sendCommand(CONFIRM_COMMAND);
+		OverlayCommandSender.run(CONFIRM_COMMAND);
 	}
 
 	/** Why the copy being shown cannot be placed where it stands, or null if it can, or no copy is shown, or the client cannot tell. */

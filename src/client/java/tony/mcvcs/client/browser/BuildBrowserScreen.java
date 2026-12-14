@@ -22,7 +22,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ClientSuggestionProvider;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -35,6 +34,7 @@ import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.ClientPlacement;
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.config.ClientConfigScreen;
@@ -557,14 +557,9 @@ public final class BuildBrowserScreen extends Screen {
 		return topLeftButtons().stream().filter(button -> button.visible).mapToInt(Button::getRight).max().orElse(0);
 	}
 
-	/**
-	 * Runs {@code command} as if typed, keeping the overlay open; sent as a command, so the server checks the
-	 * permission and answers in chat the way it does for the command.
-	 */
+	/** Runs {@code command} through {@link OverlayCommandSender}, keeping the overlay open. */
 	private void sendCommand(String command) {
-		if (minecraft != null && minecraft.player != null) {
-			minecraft.player.connection.sendCommand(command);
-		}
+		OverlayCommandSender.run(command);
 	}
 
 	@Override
@@ -971,16 +966,12 @@ public final class BuildBrowserScreen extends Screen {
 	/** Closes the overlay and runs the commands {@code commands} makes for the build the buttons are on, in order, as if typed. */
 	private void run(Function<BuildSummary, List<String>> commands) {
 		BuildSummary build = buttonsFor;
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (build == null) {
 			return;
 		}
 		onClose();
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			for (String command : commands.apply(build)) {
-				player.connection.sendCommand(command);
-			}
+		for (String command : commands.apply(build)) {
+			OverlayCommandSender.run(command);
 		}
 	}
 

@@ -13,6 +13,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.network.BuildSummary;
 
@@ -120,8 +121,8 @@ public final class RenameBuildScreen extends Screen {
 	}
 
 	/**
-	 * Goes back to the overlay and runs {@code /vcs rename} as if typed, so the server checks the permission and the
-	 * name and answers in chat the way it does for the command. The list is asked for again once it is done.
+	 * Goes back to the overlay and runs {@code /vcs rename}, so the server checks the permission and the name. The list
+	 * is asked for again once it is done.
 	 */
 	private void save() {
 		if (!canSave() || minecraft == null) {
@@ -130,7 +131,7 @@ public final class RenameBuildScreen extends Screen {
 		LocalPlayer player = minecraft.player;
 		onClose();
 		if (player != null) {
-			player.connection.sendCommand("vcs rename " + build.name() + " " + name);
+			OverlayCommandSender.run("vcs rename " + build.name() + " " + name);
 			BuildBrowser.refreshAfterCommand();
 		}
 	}

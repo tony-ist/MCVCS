@@ -16,6 +16,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.build.ClientPlacement;
@@ -72,13 +73,12 @@ public final class SelectHotkey {
 			player.sendOverlayMessage(Component.literal("Look at an MCVCS build first or use \"New build\" button on overlay	"));
 			return;
 		}
-		// Sent as if typed, so the server checks the permission and answers in chat the way it does for the command.
 		if (placement.equals(ClientPlacements.selected())) {
 			// Pressing on the selected build toggles it off.
-			player.connection.sendCommand("vcs deselect");
+			OverlayCommandSender.run("vcs deselect");
 			return;
 		}
-		player.connection.sendCommand("vcs select " + placement.build() + " " + placement.placement());
+		OverlayCommandSender.run("vcs select " + placement.build() + " " + placement.placement());
 	}
 
 	/**

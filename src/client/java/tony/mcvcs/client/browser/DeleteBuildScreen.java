@@ -17,6 +17,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.command.VcsCommandDelete;
 import tony.mcvcs.network.BuildSummary;
 
@@ -148,15 +149,15 @@ public final class DeleteBuildScreen extends Screen {
 	}
 
 	/**
-	 * Goes back to the overlay and runs the two commands that delete the build, as if typed, so the server checks the
-	 * permission and answers in chat the way it does for them. The list is asked for again once the deletion is done.
+	 * Goes back to the overlay and runs the two commands that delete the build, so the server checks the permission. The
+	 * list is asked for again once the deletion is done.
 	 */
 	private void delete() {
 		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		onClose();
 		if (player != null) {
-			player.connection.sendCommand("vcs delete " + build.name() + (clear ? " " + VcsCommandDelete.CLEAR : ""));
-			player.connection.sendCommand("vcs confirmDelete");
+			OverlayCommandSender.run("vcs delete " + build.name() + (clear ? " " + VcsCommandDelete.CLEAR : ""));
+			OverlayCommandSender.run("vcs confirmDelete");
 			BuildBrowser.refreshAfterCommand();
 		}
 	}

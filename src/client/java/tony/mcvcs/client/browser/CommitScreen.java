@@ -15,13 +15,13 @@ import net.minecraft.client.gui.screens.LoadingDotsText;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
@@ -328,16 +328,12 @@ public final class CommitScreen extends Screen {
 		closeAndRun((fit ? "vcs fit" : "vcs save") + (tag.isEmpty() ? "" : " " + tag));
 	}
 
-	/** Closes the window and the overlay and runs {@code command} as if typed. */
+	/** Closes the window and the overlay and runs {@code command}. */
 	private void closeAndRun(String command) {
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (minecraft != null) {
 			minecraft.setScreen(null);
 		}
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(command);
-		}
+		OverlayCommandSender.run(command);
 	}
 
 	@Override

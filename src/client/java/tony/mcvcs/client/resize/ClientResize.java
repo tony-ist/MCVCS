@@ -14,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.BoxExpansion;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.ClientPlacement;
@@ -131,7 +132,7 @@ public final class ClientResize {
 			player.sendOverlayMessage(Component.literal(REFUSED + reason).withStyle(ChatFormatting.RED));
 			return;
 		}
-		player.connection.sendCommand(CONFIRM_COMMAND);
+		OverlayCommandSender.run(CONFIRM_COMMAND);
 	}
 
 	/**

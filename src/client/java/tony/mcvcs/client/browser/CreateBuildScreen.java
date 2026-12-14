@@ -14,6 +14,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.command.VcsCommandCreate;
@@ -149,8 +150,8 @@ public final class CreateBuildScreen extends Screen {
 	}
 
 	/**
-	 * Closes the overlay, so the player can punch, and runs {@code /vcs create} as if typed, so the server checks the
-	 * permission and the name and answers in chat the way it does for the command.
+	 * Closes the overlay, so the player can punch, and runs {@code /vcs create}, so the server checks the permission and
+	 * the name.
 	 */
 	private void create() {
 		if (!Build.isValidNewName(name) || minecraft == null) {
@@ -161,7 +162,7 @@ public final class CreateBuildScreen extends Screen {
 		if (player != null) {
 			// A build of that name already placed would clear the draft on the next sync whether or not this one is created.
 			submitted = hasPlacement(name) ? null : name;
-			player.connection.sendCommand("vcs create " + name + (box ? " " + VcsCommandCreate.BOX : ""));
+			OverlayCommandSender.run("vcs create " + name + (box ? " " + VcsCommandCreate.BOX : ""));
 		}
 	}
 

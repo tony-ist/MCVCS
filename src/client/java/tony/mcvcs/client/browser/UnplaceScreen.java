@@ -20,6 +20,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.command.VcsCommand;
 import tony.mcvcs.command.VcsCommandUnplace;
@@ -248,14 +249,14 @@ public final class UnplaceScreen extends Screen {
 	}
 
 	/**
-	 * Goes back to the overlay and runs {@code /vcs unplace} as if typed, so the server checks the permission and answers
-	 * in chat the way it does for it. The list is asked for again once the placement is gone.
+	 * Goes back to the overlay and runs {@code /vcs unplace}, so the server checks the permission. The list is asked for
+	 * again once the placement is gone.
 	 */
 	private void remove() {
 		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		onClose();
 		if (player != null) {
-			player.connection.sendCommand(unplaceCommand(keep));
+			OverlayCommandSender.run(unplaceCommand(keep));
 			BuildBrowser.refreshAfterCommand();
 		}
 	}

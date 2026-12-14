@@ -10,12 +10,12 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.command.VcsCommand;
 import tony.mcvcs.network.BuildSummary;
@@ -236,14 +236,10 @@ public final class CheckoutScreen extends VersionGridScreen {
 	}
 
 	private void closeAndRun(String command) {
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (minecraft != null) {
 			minecraft.setScreen(null);
 		}
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(command);
-		}
+		OverlayCommandSender.run(command);
 	}
 
 	/** The button or checkbox labelled {@code label}, or starting with it, as it is laid out now, for tests to click; null if there is none shown. */
