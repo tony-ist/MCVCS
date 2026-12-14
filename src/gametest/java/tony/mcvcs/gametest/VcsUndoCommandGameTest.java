@@ -1,5 +1,6 @@
 package tony.mcvcs.gametest;
 
+import static tony.mcvcs.gametest.BrowserTestSupport.assertLeftOf;
 import static tony.mcvcs.gametest.BrowserTestSupport.clickHeader;
 import static tony.mcvcs.gametest.BrowserTestSupport.close;
 import static tony.mcvcs.gametest.BrowserTestSupport.open;
@@ -86,6 +87,17 @@ public class VcsUndoCommandGameTest extends VcsGameTest {
 			context.waitFor(client -> visibleHeaderButton(client, BuildBrowserScreen.UNDO) != null);
 			screenshot(context, "mcvcs-builds-overlay-undo");
 			close(context);
+			// Lining up another copy, it comes after Confirm placing and Cancel placing.
+			assertOnlyMessage(run(context, "vcs place " + DECO + " latest x"), "Showing " + DECO + "/x");
+			context.waitFor(client -> PreviewManager.place() != null);
+			open(context);
+			context.waitFor(client -> visibleHeaderButton(client, BuildBrowserScreen.CANCEL_PLACE) != null
+				&& visibleHeaderButton(client, BuildBrowserScreen.UNDO) != null);
+			assertLeftOf(context, BuildBrowserScreen.CANCEL_PLACE, BuildBrowserScreen.UNDO);
+			screenshot(context, "mcvcs-builds-overlay-undo-placing");
+			close(context);
+			assertOnlyMessage(run(context, "vcs cancelPlace"), "Dropped the copy of " + DECO + "/x");
+			context.waitFor(client -> PreviewManager.place() == null);
 
 			// Built on since, it is refused, and stays on offer.
 			BlockPos middle = copyMin.offset(1, 1, 1);

@@ -161,7 +161,7 @@ public final class BuildBrowserScreen extends Screen {
 	/** Label of the header button left of {@link #CANCEL_RESIZE}, shown with it, which saves the box as {@code /vcs confirmResize} does. */
 	public static final String CONFIRM_RESIZE = "✔ Confirm resizing";
 	/** Label of the header button after the other top left ones, shown only while there is a place or paste to undo, which runs {@code /vcs undo}. */
-	public static final String UNDO = "↶ Undo placing";
+	public static final String UNDO = "Undo placing";
 	private static final int HEADER_MORE_WIDTH = 20;
 	/** Space between the menu's edges and its items. */
 	private static final int MENU_PADDING = 2;
@@ -301,9 +301,8 @@ public final class BuildBrowserScreen extends Screen {
 			.tooltip(Tooltip.create(Component.literal("Stop resizing and keep the build as it was")))
 			.build());
 		// Placed by updateCancelButtons: top left, after the others that show.
-		undo = addRenderableWidget(Button.builder(iconLabel(UNDO, ChatFormatting.YELLOW), button -> sendCommand("vcs undo"))
-			.bounds(GAP, 6, font.width(UNDO) + BUTTON_PADDING, 20)
-			.build());
+		undo = addRenderableWidget(new UndoButton(UNDO, button -> sendCommand("vcs undo")));
+		undo.setRectangle(font.width(UNDO) + UndoButton.ICON_ROOM + BUTTON_PADDING, 20, GAP, 6);
 		undoTooltipFor = null;
 		updateDiff();
 		updateCancelButtons();
@@ -506,7 +505,8 @@ public final class BuildBrowserScreen extends Screen {
 		if (shown.isEmpty()) {
 			return;
 		}
-		int[] widths = shown.stream().mapToInt(button -> font.width(button.getMessage()) + BUTTON_PADDING).toArray();
+		int[] widths = shown.stream()
+			.mapToInt(button -> font.width(button.getMessage()) + (button instanceof UndoButton ? UndoButton.ICON_ROOM : 0) + BUTTON_PADDING).toArray();
 		int room = (diff != null ? diff.getX() : width) - GAP - GAP - 4 * (shown.size() - 1);
 		int total = Arrays.stream(widths).sum();
 		if (total > room && room > 0) {
@@ -1151,6 +1151,62 @@ public final class BuildBrowserScreen extends Screen {
 			for (int i = 0; i < 3; i++) {
 				graphics.fill(left + 3 * i, top, left + 3 * i + 2, top + 2, WHITE);
 			}
+		}
+	}
+
+	/**
+	 * A button with a yellow pixel-art undo arrow left of its label, the pair centred, drawn the size of the font's own
+	 * ✔ and ✖ with the same drop shadow, since the font's curved arrows are only in its small fallback.
+	 */
+	private static final class UndoButton extends Button {
+		/** The arrow, row by row: its head pointing left, its tail curling down and back. */
+		private static final String[] ARROW = {
+			"..#.....",
+			".##.....",
+			"######..",
+			".##...#.",
+			"..#....#",
+			".......#",
+			"....###.",
+		};
+		private static final int ARROW_WIDTH = ARROW[0].length();
+		/** Space between the arrow and the label, a space's width. */
+		private static final int ICON_GAP = 4;
+		/** Width the arrow takes beyond the label's own. */
+		static final int ICON_ROOM = ARROW_WIDTH + ICON_GAP;
+		/** {@link ChatFormatting#YELLOW}, and the shadow the font gives it. */
+		private static final int COLOR = 0xFFFFFF55;
+		private static final int SHADOW = 0xFF3F3F15;
+
+		UndoButton(String label, OnPress onPress) {
+			super(0, 0, 0, 0, Component.literal(label), onPress, DEFAULT_NARRATION);
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+			extractDefaultSprite(graphics);
+			Font font = Minecraft.getInstance().font;
+			// Centred while it fits; squeezed by the buttons beside it, it starts at the left and is cut off at the right.
+			int left = Math.max(getX() + BUTTON_PADDING / 4, getX() + (getWidth() - ICON_ROOM - font.width(getMessage())) / 2);
+			// The arrow sits on the text's line, as a glyph would.
+			int top = getY() + (getHeight() - font.lineHeight) / 2 + 1;
+			graphics.enableScissor(getX() + 2, getY(), getRight() - 2, getBottom());
+			for (int pass = 0; pass < 2; pass++) {
+				int offset = pass == 0 ? 1 : 0;
+				int color = ARGB.multiplyAlpha(pass == 0 ? SHADOW : COLOR, alpha);
+				for (int row = 0; row < ARROW.length; row++) {
+					for (int column = 0; column < ARROW_WIDTH; column++) {
+						if (ARROW[row].charAt(column) == '#') {
+							int x = left + column + offset;
+							int y = top + row + offset;
+							graphics.fill(x, y, x + 1, y + 1, color);
+						}
+					}
+				}
+			}
+			int textColor = active ? 0xFFFFFFFF : 0xFFA0A0A0;
+			graphics.text(font, getMessage(), left + ICON_ROOM, top, ARGB.multiplyAlpha(textColor, alpha));
+			graphics.disableScissor();
 		}
 	}
 
