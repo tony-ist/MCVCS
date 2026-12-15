@@ -31,7 +31,7 @@ import tony.mcvcs.client.preview.PreviewManager;
 
 /**
  * A cell's Place button starts {@code /vcs place} of its build after asking which version, newest first, even for a
- * build with one; ticking Overlapping paste there pastes it instead. While a copy is being placed, the overlay's top
+ * build with one, which is then picked already, so the window's Place button or Enter goes ahead; ticking Overlapping paste there pastes it instead. While a copy is being placed, the overlay's top
  * left corner shows Confirm place and Cancel place, which drops the copy.
  */
 @SuppressWarnings("UnstableApiUsage")
@@ -53,7 +53,10 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			// The hall has only one version, but Place still asks, since the window is where pasting is ticked.
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
-			clickVersion(context, 1);
+			waitForAllVersions(context, HALL);
+			screenshot(context, "mcvcs-builds-overlay-only-version");
+			// That version is picked already, so Enter places it.
+			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitFor(client -> client.screen == null);
 			waitForPlacing(context, HALL + "/p2", 1, false);
 			// While it is being placed, the overlay shows Confirm place in its top left corner and Cancel place right of it,
@@ -74,6 +77,10 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			clickButton(context, TOWER, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
 			waitForAllVersions(context, TOWER);
+			// None is picked, so there is no button to go ahead with.
+			if (context.computeOnClient(client -> client.screen instanceof VersionPickerScreen screen && screen.widgetOf(VersionPickerScreen.PLACE) != null)) {
+				throw new AssertionError("Expected no Place button while there are several versions to pick from");
+			}
 			screenshot(context, "mcvcs-builds-overlay-versions");
 			// Escape goes back to the overlay.
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
@@ -98,11 +105,11 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 			open(context);
 			clickButton(context, HALL, BuildBrowserScreen.PLACE);
 			context.waitForScreen(VersionPickerScreen.class);
-			clickPaste(context);
+			clickWidget(context, VersionPickerScreen.PASTE);
 			context.waitFor(client -> client.screen instanceof VersionPickerScreen screen
 				&& screen.widgetOf(VersionPickerScreen.PASTE) instanceof Checkbox checkbox && checkbox.selected());
 			screenshot(context, "mcvcs-builds-overlay-versions-paste");
-			clickVersion(context, 1);
+			clickWidget(context, VersionPickerScreen.PLACE);
 			context.waitFor(client -> client.screen == null);
 			waitForPlacing(context, HALL, 1, true);
 			runCommand(context, "vcs cancelPlace");
@@ -127,12 +134,12 @@ public class VcsBrowserPlaceGameTest extends VcsGameTest {
 		});
 	}
 
-	/** Clicks the paste checkbox in the version picker. */
-	private static void clickPaste(ClientGameTestContext context) {
+	/** Clicks the button or checkbox labelled {@code label} in the version picker. */
+	private static void clickWidget(ClientGameTestContext context, String label) {
 		ScreenRectangle box = context.computeOnClient(client -> {
-			AbstractWidget found = client.screen instanceof VersionPickerScreen screen ? screen.widgetOf(VersionPickerScreen.PASTE) : null;
+			AbstractWidget found = client.screen instanceof VersionPickerScreen screen ? screen.widgetOf(label) : null;
 			if (found == null) {
-				throw new AssertionError("Expected a paste checkbox on " + client.screen);
+				throw new AssertionError("Expected " + label + " on " + client.screen);
 			}
 			return found.getRectangle();
 		});

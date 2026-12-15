@@ -57,8 +57,9 @@ import tony.mcvcs.network.VersionCheck;
 /**
  * The builds overlay: every build in the world in a grid, each cell showing the newest committed version of its build
  * turning slowly about its vertical axis, with the build's name, version and tags under it. The build of the selected
- * placement is outlined. The builds are sorted into the groups of {@link BuildGroup}, each under a row with its name
- * that folds and unfolds it when clicked; a group without builds is left out.
+ * placement is outlined. With {@link ClientConfig.Settings#showGroups} on, the builds are sorted into the groups of
+ * {@link BuildGroup}, each under a row with its name that folds and unfolds it when clicked; a group without builds is
+ * left out.
  * <p>
  * Hovering a cell swaps its preview for three buttons, each closing the overlay and running a command as if typed:
  * {@code Select} runs {@code /vcs select} for the build, {@code TP} runs {@code /vcs tp} to it, and {@code Place} runs
@@ -1024,7 +1025,7 @@ public final class BuildBrowserScreen extends Screen {
 		closeMenu();
 	}
 
-	/** Puts each group's row where it is laid out now, hiding those of groups without builds or scrolled out of sight. */
+	/** Puts each group's row where it is laid out now, hiding those of groups without builds or scrolled out of sight, and all of them while groups are off. */
 	private void updateGroupButtons() {
 		Layout layout = layout();
 		boolean listed = BuildBrowser.listState() == BuildBrowser.ListState.LOADED;
@@ -1161,6 +1162,10 @@ public final class BuildBrowserScreen extends Screen {
 		List<Section> sections = new ArrayList<>();
 		List<Cell> cells = new ArrayList<>();
 		int y = HEADER + GAP;
+		if (!ClientConfig.settings().showGroups()) {
+			y = addCells(cells, BuildBrowser.builds(), cell, columns, left, y);
+			return new Layout(cell, left, gridWidth, sections, cells, y);
+		}
 		for (BuildGroup group : BuildGroup.values()) {
 			List<BuildSummary> builds = group.in(BuildBrowser.builds());
 			if (builds.isEmpty()) {
@@ -1171,17 +1176,22 @@ public final class BuildBrowserScreen extends Screen {
 			if (FOLDED.contains(group)) {
 				continue;
 			}
-			int rowHeight = cell + LABEL + GAP;
-			for (int i = 0; i < builds.size(); i++) {
-				cells.add(new Cell(builds.get(i), left + (i % columns) * (cell + GAP), y + (i / columns) * rowHeight));
-			}
-			y += (builds.size() + columns - 1) / columns * rowHeight;
+			y = addCells(cells, builds, cell, columns, left, y);
 		}
 		return new Layout(cell, left, gridWidth, sections, cells, y);
 	}
 
+	/** Adds a cell to {@code cells} for each of {@code builds}, in rows from {@code y} down, and returns where the next row would start. */
+	private static int addCells(List<Cell> cells, List<BuildSummary> builds, int cell, int columns, int left, int y) {
+		int rowHeight = cell + LABEL + GAP;
+		for (int i = 0; i < builds.size(); i++) {
+			cells.add(new Cell(builds.get(i), left + (i % columns) * (cell + GAP), y + (i / columns) * rowHeight));
+		}
+		return y + (builds.size() + columns - 1) / columns * rowHeight;
+	}
+
 	/**
-	 * Where everything in the grid goes before scrolling: the groups' rows and the cells of the unfolded ones, each cell
+	 * Where everything in the grid goes before scrolling: the groups' rows, if groups are on, and the cells, each cell
 	 * {@code cell} pixels wide with its label under it. The grid is {@code width} pixels wide, starts {@code left} pixels
 	 * in, which centres it on the screen, and ends at {@code bottom}.
 	 */

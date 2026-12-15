@@ -125,7 +125,7 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 
 With the mod on your client, pressing `V` **selects** the build you are looking at, the same as running `/vcs select` for it. Pressing it on the build already selected **deselects** it.
 
-Pressing `B` opens the **builds screen**, and pressing it again closes it. Builds you created are under **My builds**, all others under **Other**. Click a group's name to hide or show its builds.
+Pressing `B` opens the **builds screen**, and pressing it again closes it. Turn on **Group Builds** in the settings to show builds you created under **My builds** and all others under **Other**. Click a group's name to hide or show its builds.
 
 Holding left alt and scrolling **moves** the `/vcs place` preview around, or **moves** a side of the `/vcs resize` box. Pressing alt picks the direction the wheel works along, shown with arrows: through the side you look at, or, looking at none, the direction you look along most.
 
@@ -142,6 +142,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
   "rotationSpeed": 36.0,
   "cellSize": 96,
   "autoDownloadLimit": 1000000,
+  "showGroups": false,
   "showLabels": true,
   "showSelectionBox": true,
   "changesOpacity": 75,
@@ -158,6 +159,7 @@ What belongs to neither the key binds screen nor the server lives in `config/mcv
 | `rotationSpeed` | How fast the previews in the builds overlay turn, in degrees per second. 0 to 720, 36 by default, which is one turn every 10 seconds; 0 holds them still. |
 | `cellSize` | Width and height of each preview in the builds overlay, in GUI pixels. 48 to 512, 96 by default. |
 | `autoDownloadLimit` | The biggest build, in blocks of its box, whose preview the builds overlay downloads by itself. Bigger builds wait for a click. The **Labels**, **Load** and **Place** windows show every version anyway. 1,000,000 by default; 0 makes every build wait. |
+| `showGroups` | Whether the builds screen shows builds you created under **My builds** and all others under **Other**. `false` by default, which lists them all together. |
 | `showLabels` | Whether builds near you have their names floating above them. `true` by default. |
 | `showSelectionBox` | Whether the selected build is outlined. `true` by default. The green outline of a previewed version shows either way. |
 | `changesOpacity` | How solid the highlighted changes look, in percent. 10 to 100, 75 by default. |
@@ -239,7 +241,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Move command: new command `/vcs move` initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Better changes: maybe not calculate diffs on every overlay load
 - Better changes: ability to diff between versions on overlay
-- Ability to preview versions in the world with an overlay button
+- Preview with overlay: ability to preview versions in the world with an overlay button
 - Configurable categories for builds like folders. Now we only have My builds and Other
 - Sorting options for builds: name, modified, created
 - Integrate with discord uploader to upload mcvcs build via discord

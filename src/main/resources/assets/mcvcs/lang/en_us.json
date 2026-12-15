@@ -44,6 +44,8 @@
 	"options.mcvcs.auto_download_limit.always": "Always",
 	"options.mcvcs.auto_download_limit.value": "%s blocks",
 	"options.mcvcs.auto_download_limit.tooltip": "Previews of builds up to this size load by themselves. Click bigger ones to load them",
+	"options.mcvcs.show_groups": "Group Builds",
+	"options.mcvcs.show_groups.tooltip": "Show builds you created under My builds and all others under Other",
 	"options.mcvcs.reset": "Reset to Defaults",
 	"options.mcvcs.reset.title": "Reset all settings?",
 	"options.mcvcs.reset.message": "Every setting on this screen goes back to how it was when you installed the mod.",

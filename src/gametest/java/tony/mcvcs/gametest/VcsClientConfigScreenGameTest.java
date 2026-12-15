@@ -93,12 +93,23 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 			});
 			context.takeScreenshot("mcvcs-config-screen-colors");
 
+			// Groups are off to begin with; their toggle is at the bottom of the list.
+			context.getInput().scroll(-50);
+			context.waitTicks(2);
+			clickCenter(context, context.computeOnClient(client -> ((ClientConfigScreen) client.screen).showGroupsButton()));
+			context.takeScreenshot("mcvcs-config-screen-groups-on");
+			context.runOnClient(client -> {
+				if (ClientConfig.settings().showGroups() || !((ClientConfigScreen) client.screen).settings().showGroups()) {
+					throw new AssertionError("Expected Group Builds to start off and be on after clicking it");
+				}
+			});
+
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitForScreen(TitleScreen.class);
 			context.runOnClient(client -> {
-				ClientConfig.Settings expected = ClientConfig.Settings.DEFAULT.withDisplay(false, true).withColor(ChangeKind.CHANGED, ORANGE);
+				ClientConfig.Settings expected = ClientConfig.Settings.DEFAULT.withGroups(true).withDisplay(false, true).withColor(ChangeKind.CHANGED, ORANGE);
 				if (!ClientConfig.settings().equals(expected)) {
-					throw new AssertionError("Expected only labels switched off and Changed orange once the screen is closed but got " + ClientConfig.settings());
+					throw new AssertionError("Expected only groups switched on, labels switched off and Changed orange once the screen is closed but got " + ClientConfig.settings());
 				}
 				ClientConfig.load();
 				if (ClientConfig.settings().showLabels()) {
@@ -114,6 +125,9 @@ public class VcsClientConfigScreenGameTest extends VcsGameTest {
 			});
 			if (!json.contains("\"showLabels\": false")) {
 				throw new AssertionError("Expected \"showLabels\": false in the config file but it holds " + json);
+			}
+			if (!json.contains("\"showGroups\": true")) {
+				throw new AssertionError("Expected \"showGroups\": true in the config file but it holds " + json);
 			}
 			if (!json.contains("\"changedColor\": \"#FF9F43\"")) {
 				throw new AssertionError("Expected \"changedColor\": \"#FF9F43\" in the config file but it holds " + json);

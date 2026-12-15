@@ -47,6 +47,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final OptionInstance<Integer> rotationSpeed;
 	private final OptionInstance<Integer> cellSize;
 	private final OptionInstance<Integer> autoDownloadLimit;
+	private final OptionInstance<Boolean> showGroups;
 	/** The colors (RGB) each kind of change is highlighted in, as picked so far. */
 	private final Map<ChangeKind, Integer> colors = new EnumMap<>(ChangeKind.class);
 	/** The buttons opening the color picker, laid out anew with the list. */
@@ -85,6 +86,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			(caption, value) -> Options.genericValueLabel(caption, autoDownloadLabel(value)),
 			new OptionInstance.SliderableEnum<>(autoDownloadSteps(initial.autoDownloadLimit()), Codec.INT),
 			initial.autoDownloadLimit(), value -> {});
+		showGroups = OptionInstance.createBoolean("options.mcvcs.show_groups",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.show_groups.tooltip")), initial.showGroups());
 		for (ChangeKind kind : ChangeKind.values()) {
 			colors.put(kind, initial.color(kind));
 		}
@@ -107,7 +110,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		}
 		list.addSmall(buttons);
 		list.addHeader(Component.translatable("options.mcvcs.overlay"));
-		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit);
+		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit, showGroups);
 	}
 
 	/** Reset to Defaults left of Done, as the key binds screen has Reset Keys. */
@@ -187,13 +190,19 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	public ClientConfig.Settings settings() {
 		// The slider shows whole degrees; one left where it started keeps the fraction the file may have given.
 		double speed = rotationSpeed.get() == Math.round(initial.rotationSpeed()) ? initial.rotationSpeed() : rotationSpeed.get();
-		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get(),
-			liveChanges.get(), colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
+		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showGroups.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(),
+			changesOnTop.get(), liveChanges.get(), colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
 	}
 
 	/** Where the toggle for {@link ClientConfig.Settings#showLabels} is laid out now, for tests to click; null if nowhere. */
 	public @Nullable ScreenRectangle showLabelsButton() {
 		AbstractWidget widget = list == null ? null : list.findOption(showLabels);
+		return widget == null ? null : widget.getRectangle();
+	}
+
+	/** Where the toggle for {@link ClientConfig.Settings#showGroups} is laid out now, for tests to click; null if nowhere. */
+	public @Nullable ScreenRectangle showGroupsButton() {
+		AbstractWidget widget = list == null ? null : list.findOption(showGroups);
 		return widget == null ? null : widget.getRectangle();
 	}
 

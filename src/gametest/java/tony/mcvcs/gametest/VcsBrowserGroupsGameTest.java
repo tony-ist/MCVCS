@@ -29,11 +29,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 import tony.mcvcs.client.browser.BuildBrowserScreen;
 import tony.mcvcs.client.browser.BuildGroup;
+import tony.mcvcs.client.config.ClientConfig;
 
 /**
  * The builds overlay's groups: creating a build records its author, which saving and renaming keep, and puts it under
  * "My builds"; one by another player, or by nobody known, goes under "Other". Groups start unfolded, clicking one folds
- * it, and it stays folded when the overlay is opened again. A group without builds is left out.
+ * it, and it stays folded when the overlay is opened again. A group without builds is left out. Groups only show once
+ * switched on in the settings; until then every build is listed together.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsBrowserGroupsGameTest extends VcsGameTest {
@@ -53,6 +55,17 @@ public class VcsBrowserGroupsGameTest extends VcsGameTest {
 		assertAuthor(TOWER, player);
 		runCommand(context, "vcs rename " + TOWER + " " + RENAMED);
 		assertAuthor(RENAMED, player);
+
+		// Groups are off unless switched on, so the builds have no rows above them.
+		openDrawn(context);
+		assertShown(context, BuildGroup.MINE, false);
+		assertShown(context, BuildGroup.OTHER, false);
+		assertListed(context, RENAMED, true);
+		assertListed(context, HALL, true);
+		assertListed(context, BRIDGE, true);
+		screenshot(context, "mcvcs-builds-groups-off");
+		close(context);
+		context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withGroups(true)));
 
 		// While every build is the player's own, there is nothing to show under Other.
 		openDrawn(context);
