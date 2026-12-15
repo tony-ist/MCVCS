@@ -28,26 +28,32 @@ import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.build.BuildStorage;
 import tony.mcvcs.build.Orientation;
+import tony.mcvcs.build.Placement;
 import tony.mcvcs.diff.BuildDiff;
+import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.UndoPayload;
 
 /**
- * {@code /vcs undo}: takes back the player's last {@code /vcs place} or {@code /vcs place -p}, whichever came last.
- * Only that one action is remembered, in memory, and forgotten when the player leaves.
+ * {@code /vcs undo}: takes back the player's last {@code /vcs place}, {@code /vcs place -p} or save, whichever came
+ * last; {@code /vcs fit} and {@code /vcs confirmResize} save too. Only that one action is remembered, in memory, and
+ * forgotten when the player leaves.
  * <p>
  * A placed copy is removed the way {@code /vcs unplace} removes one, and whatever a forced placement overwrote is put
  * back. A paste has its blocks emptied again; it never overwrote anything, so nothing else needs putting back.
+ * A save has its version deleted and the copy go back to the version it held before. No block changes, so what was
+ * saved, and anything built since, becomes unsaved changes again.
  * <p>
  * Undo is refused when anything it would take back has changed since: a copy that was saved, loaded, resized or
  * removed since it was placed is forgotten, since there is no going back to before that, and a copy or paste whose
- * blocks were built on is refused but remembered, so the player can put them back and undo after all.
+ * blocks were built on is refused but remembered, so the player can put them back and undo after all. A save is
+ * forgotten once its copy holds another version or the build has a newer one, and refused while another copy holds it.
  */
 public final class VcsCommandUndo {
-	/** Each player's last place or paste, by player UUID. */
+	/** Each player's last place, paste or save, by player UUID. */
 	private static final Map<UUID, Undo> LAST = new HashMap<>();
 
 	/** Something {@code /vcs undo} can take back. */
-	sealed interface Undo permits PlaceUndo, PasteUndo {
+	sealed interface Undo permits PlaceUndo, PasteUndo, SaveUndo {
 		String build();
 
 		ResourceKey<Level> dimension();
@@ -64,7 +70,7 @@ public final class VcsCommandUndo {
 		@Nullable BoxSnapshot overwritten) implements Undo {
 		@Override
 		public UndoPayload payload() {
-			return new UndoPayload(build, placement, version);
+			return new UndoPayload(build, placement, version, false);
 		}
 	}
 
@@ -72,13 +78,26 @@ public final class VcsCommandUndo {
 	record PasteUndo(String build, int version, ResourceKey<Level> dimension, BoxSnapshot pasted) implements Undo {
 		@Override
 		public UndoPayload payload() {
-			return new UndoPayload(build, "", version);
+			return new UndoPayload(build, "", version, false);
+		}
+	}
+
+	/** The copy {@code placement} of {@code build} saved as {@code version}, which stood as {@code before} until then. */
+	record SaveUndo(String build, String placement, Placement before, int version) implements Undo {
+		@Override
+		public ResourceKey<Level> dimension() {
+			return before.dimension();
+		}
+
+		@Override
+		public UndoPayload payload() {
+			return new UndoPayload(build, placement, version, true);
 		}
 	}
 
 	static final VcsHelp HELP = new VcsHelp("undo", "/vcs undo",
-		"undo your last place",
-		"Removes the copy you placed last, or the blocks you pasted last, and brings back any blocks it overwrote. Refuses if they changed since, or if the copy was saved or loaded since.");
+		"undo your last place or save",
+		"Undoes whichever you did last. After placing or pasting: removes those blocks and brings back any they overwrote, unless they changed since. After saving: deletes the version you saved; your blocks stay as they are, as unsaved changes.");
 
 	private VcsCommandUndo() {
 	}
@@ -93,6 +112,11 @@ public final class VcsCommandUndo {
 	static void remember(ServerPlayer player, Undo undo) {
 		LAST.put(player.getUUID(), undo);
 		send(player, undo.payload());
+	}
+
+	/** {@link #remember Remembers} that {@code player} saved {@code before}, as it was until then, as {@code version}. */
+	static void rememberSave(ServerPlayer player, BuildPlacement before, int version) {
+		remember(player, new SaveUndo(before.build().name(), before.name(), before.placement(), version));
 	}
 
 	private static void forget(ServerPlayer player) {
@@ -112,7 +136,7 @@ public final class VcsCommandUndo {
 		ServerPlayer player = source.getPlayerOrException();
 		Undo undo = LAST.get(player.getUUID());
 		if (undo == null) {
-			VcsMessages.failure(source, Component.literal("Nothing to undo; undo takes back the last copy you placed"));
+			VcsMessages.failure(source, Component.literal("Nothing to undo; undo takes back your last place or save"));
 			return 0;
 		}
 		ServerLevel level = source.getServer().getLevel(undo.dimension());
@@ -124,6 +148,7 @@ public final class VcsCommandUndo {
 		return switch (undo) {
 			case PlaceUndo place -> undoPlace(source, player, level, place);
 			case PasteUndo paste -> undoPaste(source, player, level, paste);
+			case SaveUndo save -> undoSave(source, player, save);
 		};
 	}
 
@@ -184,6 +209,61 @@ public final class VcsCommandUndo {
 			pasted.box().min().toShortString(), undo.dimension().identifier(), count);
 		VcsMessages.success(source, () -> Component.literal("Removed the " + count + (count == 1 ? " block" : " blocks") + " of ")
 			.append(VcsMessages.name(undo.build())).append(" you pasted"));
+		return 1;
+	}
+
+	private static int undoSave(CommandSourceStack source, ServerPlayer player, SaveUndo undo) {
+		MinecraftServer server = source.getServer();
+		String label = undo.build() + Build.LABEL_SEPARATOR + undo.placement();
+		Optional<Build> build = BuildRegistry.find(server, undo.build());
+		if (build.isPresent() && build.get().version() > undo.version()) {
+			forget(player);
+			VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.name(undo.build())).append(" was saved again since, as v" + build.get().version()));
+			return 0;
+		}
+		Optional<BuildPlacement> found = build.flatMap(saved -> BuildPlacement.of(saved, undo.placement()))
+			.filter(placement -> placement.placement().equals(undo.before().withHead(undo.version())));
+		if (found.isEmpty()) {
+			forget(player);
+			VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.name(label)).append(" was loaded, renamed or removed since you saved it"));
+			return 0;
+		}
+		BuildPlacement placement = found.get();
+		Build saved = placement.build();
+
+		// Versions are shared, so another copy, in this world or another, may hold this one by now.
+		for (Map.Entry<String, Map<String, Placement>> world : saved.placementsByWorld().entrySet()) {
+			boolean here = world.getKey().equals(saved.world());
+			for (Map.Entry<String, Placement> other : world.getValue().entrySet()) {
+				if (other.getValue().head() == undo.version() && !(here && other.getKey().equals(undo.placement()))) {
+					VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.name(saved.name() + Build.LABEL_SEPARATOR + other.getKey()))
+						.append((here ? "" : " in world '" + world.getKey() + "'") + " is at v" + undo.version() + " too; load another version there first"));
+					return 0;
+				}
+			}
+		}
+		// The version before may be bigger, and something placed since on the ground this one gave up.
+		BuildPlacement previous = placement.withHead(undo.before().head());
+		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(server, placement.dimension(), previous.box(), placement);
+		if (overlapping.isPresent()) {
+			VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.placement(placement)).append(" would go back to " + VcsMessages.size(previous.box())
+				+ " and overlap ").append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
+			return 0;
+		}
+
+		VcsCommandDelete.clearViews(server, saved.name());
+		try {
+			BuildStorage.deleteLastVersion(previous.applied().withoutLastVersion());
+		} catch (IOException e) {
+			MCVCS.LOGGER.error("Failed to undo saving '{}' as v{} for {}", label, undo.version(), player.getGameProfile().name(), e);
+			VcsMessages.failure(source, Component.literal("Failed to undo: " + e.getMessage()));
+			return 0;
+		}
+		forget(player);
+		BuildSync.broadcast(server);
+		MCVCS.LOGGER.info("{} undid saving '{}' as v{}, back to v{}", player.getGameProfile().name(), label, undo.version(), previous.head());
+		VcsMessages.success(source, () -> Component.literal("Undid saving ").append(VcsMessages.placement(placement))
+			.append(" as " + saved.versionLabel(undo.version()) + "; it is at " + saved.versionLabel(previous.head()) + " again, with your changes unsaved"));
 		return 1;
 	}
 

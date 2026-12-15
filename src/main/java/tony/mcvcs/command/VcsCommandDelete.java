@@ -135,18 +135,7 @@ public final class VcsCommandDelete {
 			}
 		}
 
-		// Anyone previewing or diffing a placement of the build is looking at a version that is about to disappear.
-		for (ServerPlayer other : server.getPlayerList().getPlayers()) {
-			if (BuildRegistry.selected(other).filter(selected -> selected.build().name().equals(pending.build().name())).isEmpty()) {
-				continue;
-			}
-			if (PreviewSender.canSend(other)) {
-				PreviewSender.clear(other);
-			}
-			if (DiffSender.canSend(other)) {
-				DiffSender.clear(other);
-			}
-		}
+		clearViews(server, build.name());
 
 		try {
 			BuildStorage.delete(build.name());
@@ -167,4 +156,21 @@ public final class VcsCommandDelete {
 		return 1;
 	}
 
+	/**
+	 * Stops the previews and diffs of everyone who has a placement of the build called {@code name} selected: they may
+	 * be looking at a version that is about to disappear.
+	 */
+	static void clearViews(MinecraftServer server, String name) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (BuildRegistry.selected(player).filter(selected -> selected.build().name().equals(name)).isEmpty()) {
+				continue;
+			}
+			if (PreviewSender.canSend(player)) {
+				PreviewSender.clear(player);
+			}
+			if (DiffSender.canSend(player)) {
+				DiffSender.clear(player);
+			}
+		}
+	}
 }

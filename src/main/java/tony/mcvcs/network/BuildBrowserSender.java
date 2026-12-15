@@ -38,8 +38,8 @@ import tony.mcvcs.command.VcsCommand;
  * <p>
  * Both answer only players who may run {@code /vcs}, since the blocks of every build are as much the mod's data as
  * the commands are. A big version is sent as a coarser grid of itself, see {@link PreviewGrid}. Reading a schematic and cutting it into slices can take a while for a big build, so it is done on
- * a thread of its own, one request after another: a version's schematic is never rewritten once saved, so nothing on
- * the server thread can change it underneath. Payloads may be sent from any thread.
+ * a thread of its own, one request after another: a version's schematic is never rewritten while the build has it, so nothing on
+ * the server thread can change it underneath; one deleted meanwhile fails the preview. Payloads may be sent from any thread.
  */
 public final class BuildBrowserSender {
 	/** Reads schematics for previews one at a time, in the order they were asked for, away from the server thread. */

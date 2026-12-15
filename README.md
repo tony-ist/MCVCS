@@ -94,7 +94,9 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 - `/vcs cancelPlace`\
   Removes the copy without placing it.
 - `/vcs undo`\
-  Removes the copy you placed last, or the blocks you pasted last, and brings back any blocks it overwrote. Refuses if they changed since, or if the copy was saved or loaded since. In the builds screen, click **Undo placing** in the top left corner.
+  Undoes your last place or save, whichever came last. In the builds screen, click the yellow arrow in the top left corner; hover it to see what it undoes.
+  - After placing or pasting: removes those blocks and brings back any they overwrote. Refuses if they changed since.
+  - After saving: deletes the version you saved. Your blocks stay as they are, as unsaved changes. Refuses if another copy is at that version.
 - `/vcs unplace [-k]`\
   Removes the selected copy and clears its blocks. Its saved versions stay. Asks you to confirm with `/vcs confirmUnplace` if there are unsaved changes.
   - `-k`: keeps the blocks in the world and only stops tracking them.
@@ -233,18 +235,17 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - Move command: new command `/vcs move` initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
-- Undo save
-- Stop spamming chat with useless messages
-- Integrate with discord uploader to upload mcvcs build via discord
 - Better changes: maybe not calculate diffs on every overlay load
 - Better changes: ability to diff between versions on overlay
+- Ability to preview versions in the world with an overlay button
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
+- Integrate with discord uploader to upload mcvcs build via discord
 - Rename placement in overlay and command
-- Ability to preview versions in the world with an overlay button
 
 ### Nice to have
 
+- Stop spamming chat with useless messages
 - Remote repository to upload/download builds from
 - /vcs tag latest 1.0.0 should be possible and autocomplete latest. /vcs tag 1.0.0 should tag head by default
 - Archiving versions of builds so that they are not shown in lists

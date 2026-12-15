@@ -164,6 +164,7 @@ public final class VcsCommandResize {
 		build = build.withPlacement(placement.name(), placement.placement().withHead(version));
 		try {
 			BuildSaver.save(player, placement.in(build), level);
+			VcsCommandUndo.rememberSave(player, placement, version);
 			drop(player);
 			BuildRegistry.select(player, build, placement.name());
 			VcsMessages.success(source, () -> Component.literal("Resized ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "

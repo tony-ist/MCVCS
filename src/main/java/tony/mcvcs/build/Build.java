@@ -280,6 +280,18 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 		return new Build(name, world, version + 1, updated, placementsByWorld, tags);
 	}
 
+	/**
+	 * The build without its newest version and that version's tags, as {@code /vcs undo} leaves it; the inverse of
+	 * {@link #withNextVersion}. Every placement that held it has to be given another head first.
+	 */
+	public Build withoutLastVersion() {
+		Map<Integer, BuildBox> updatedVersions = new TreeMap<>(versions);
+		updatedVersions.remove(version);
+		Map<String, Integer> updatedTags = new LinkedHashMap<>(tags);
+		updatedTags.values().removeIf(tagged -> tagged == version);
+		return new Build(name, world, version - 1, updatedVersions, placementsByWorld, updatedTags);
+	}
+
 	/** The version {@code tag} names, if it names one. */
 	public Optional<Integer> taggedVersion(String tag) {
 		return Optional.ofNullable(tags.get(tag));

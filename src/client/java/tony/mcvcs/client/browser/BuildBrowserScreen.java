@@ -33,6 +33,7 @@ import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.build.Build;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.client.build.ClientPlacements;
@@ -79,8 +80,8 @@ import tony.mcvcs.network.VersionCheck;
  * them in the world; while they are highlighted it reads {@code Hide diff} and runs {@code /vcs changes off}. While a
  * {@code /vcs place} copy is being lined up, a {@code Confirm placing} button in the top left corner runs
  * {@code /vcs confirmPlace}, and a {@code Cancel placing} button right of it, left of {@code Cancel new build}, runs
- * {@code /vcs cancelPlace}. After a copy is placed or pasted, an {@code Undo placing} button after the other top left
- * ones runs {@code /vcs undo}, until it is undone or can no longer be.
+ * {@code /vcs cancelPlace}. After a copy is placed, pasted or saved, a button with nothing but an undo arrow after the
+ * other top left ones runs {@code /vcs undo}, until it is undone or can no longer be; its tooltip says what it undoes.
  * <p>
  * The list is asked for when the overlay opens, and not otherwise, see
  * {@link BuildBrowser}. How big the cells are and how fast they turn come from {@link ClientConfig}. The game keeps
@@ -166,8 +167,11 @@ public final class BuildBrowserScreen extends Screen {
 	public static final String CANCEL_RESIZE = "✖ Cancel resizing";
 	/** Label of the header button left of {@link #CANCEL_RESIZE}, shown with it, which saves the box as {@code /vcs confirmResize} does. */
 	public static final String CONFIRM_RESIZE = "✔ Confirm resizing";
-	/** Label of the header button after the other top left ones, shown only while there is a place or paste to undo, which runs {@code /vcs undo}. */
-	public static final String UNDO = "Undo placing";
+	/**
+	 * Name of the header button after the other top left ones, shown only while there is a place, paste or save to undo,
+	 * which runs {@code /vcs undo}. Only narrated: the button shows an arrow.
+	 */
+	public static final String UNDO = "Undo";
 	private static final int HEADER_MORE_WIDTH = 20;
 	/** Space between the menu's edges and its items. */
 	private static final int MENU_PADDING = 2;
@@ -226,7 +230,7 @@ public final class BuildBrowserScreen extends Screen {
 	private @Nullable Button confirmResize;
 	/** The reason the confirm resize button's tooltip was last made for, or "" for none; null to make it again. */
 	private @Nullable String confirmResizeTooltipFor;
-	/** The header's undo button, after the other top left ones, visible only while there is a place or paste to undo. */
+	/** The header's undo button, after the other top left ones, visible only while there is a place, paste or save to undo. */
 	private @Nullable Button undo;
 	/** What the undo button's tooltip was last made for; null to make it again. */
 	private @Nullable UndoPayload undoTooltipFor;
@@ -307,8 +311,7 @@ public final class BuildBrowserScreen extends Screen {
 			.tooltip(Tooltip.create(Component.literal("Stop resizing and keep the build as it was")))
 			.build());
 		// Placed by updateCancelButtons: top left, after the others that show.
-		undo = addRenderableWidget(new UndoButton(UNDO, button -> sendCommand("vcs undo")));
-		undo.setRectangle(font.width(UNDO) + UndoButton.ICON_ROOM + BUTTON_PADDING, 20, GAP, 6);
+		undo = addRenderableWidget(new UndoButton(button -> undo()));
 		undoTooltipFor = null;
 		updateDiff();
 		updateCancelButtons();
@@ -503,25 +506,27 @@ public final class BuildBrowserScreen extends Screen {
 			undo.visible = undoable != null;
 			if (undoable != null && !undoable.equals(undoTooltipFor)) {
 				undoTooltipFor = undoable;
-				undo.setTooltip(Tooltip.create(Component.literal("Undo pasting of " + undoable.build() + " copy")));
+				undo.setTooltip(Tooltip.create(Component.literal(undoTooltip(undoable))));
 			}
 		}
-		// Left to right, each as wide as its label, unless the buttons on the right leave less room; then shrunk alike to share it.
+		// Left to right, each as wide as its label, unless the buttons on the right leave less room; then shrunk alike to
+		// share it, all but the undo button, which has no label to cut.
 		List<Button> shown = topLeftButtons().stream().filter(button -> button.visible).toList();
 		if (shown.isEmpty()) {
 			return;
 		}
 		int[] widths = shown.stream()
-			.mapToInt(button -> font.width(button.getMessage()) + (button instanceof UndoButton ? UndoButton.ICON_ROOM : 0) + BUTTON_PADDING).toArray();
-		int room = (diff != null ? diff.getX() : width) - GAP - GAP - 4 * (shown.size() - 1);
-		int total = Arrays.stream(widths).sum();
+			.mapToInt(button -> button instanceof UndoButton ? UndoButton.SIZE : font.width(button.getMessage()) + BUTTON_PADDING).toArray();
+		int labelled = shown.getLast() instanceof UndoButton ? widths.length - 1 : widths.length;
+		int room = (diff != null ? diff.getX() : width) - GAP - GAP - 4 * (shown.size() - 1) - (widths.length - labelled) * UndoButton.SIZE;
+		int total = Arrays.stream(widths, 0, labelled).sum();
 		if (total > room && room > 0) {
 			int left = room;
-			for (int i = 0; i < widths.length - 1; i++) {
+			for (int i = 0; i < labelled - 1; i++) {
 				widths[i] = (int) ((long) widths[i] * room / total);
 				left -= widths[i];
 			}
-			widths[widths.length - 1] = left;
+			widths[labelled - 1] = left;
 		}
 		int left = GAP;
 		for (int i = 0; i < shown.size(); i++) {
@@ -531,7 +536,22 @@ public final class BuildBrowserScreen extends Screen {
 		}
 	}
 
-	/** The buttons of the top left corner, left to right, shown or not. */
+	/** Runs {@code /vcs undo}, after which the list may have a version or a copy less. */
+	private void undo() {
+		BuildBrowser.refreshAfterCommand();
+		sendCommand("vcs undo");
+	}
+
+	/** What the undo button says it does, hovered. */
+	private static String undoTooltip(UndoPayload undoable) {
+		if (undoable.paste()) {
+			return "Undo pasting " + undoable.build();
+		}
+		String label = undoable.build() + Build.LABEL_SEPARATOR + undoable.copy();
+		return undoable.save() ? "Undo saving " + label + " as v" + undoable.version() + ". Your blocks stay as they are" : "Undo placing " + label;
+	}
+
+	/** The buttons of the top left corner, left to right, the undo button last, shown or not. */
 	private List<Button> topLeftButtons() {
 		return Stream.of(confirmPlace, cancelPlace, confirmResize, cancelResize, cancelCreate, undo).filter(Objects::nonNull).toList();
 	}
@@ -1173,8 +1193,8 @@ public final class BuildBrowserScreen extends Screen {
 	}
 
 	/**
-	 * A button with a yellow pixel-art undo arrow left of its label, the pair centred, drawn the size of the font's own
-	 * ✔ and ✖ with the same drop shadow, since the font's curved arrows are only in its small fallback.
+	 * A square button with a yellow pixel-art undo arrow and no label, drawn the size of the font's own ✔ and ✖ with
+	 * the same drop shadow, since the font's curved arrows are only in its small fallback.
 	 */
 	private static final class UndoButton extends Button {
 		/** The arrow, row by row: its head pointing left, its tail curling down and back. */
@@ -1188,27 +1208,21 @@ public final class BuildBrowserScreen extends Screen {
 			"....###.",
 		};
 		private static final int ARROW_WIDTH = ARROW[0].length();
-		/** Space between the arrow and the label, a space's width. */
-		private static final int ICON_GAP = 4;
-		/** Width the arrow takes beyond the label's own. */
-		static final int ICON_ROOM = ARROW_WIDTH + ICON_GAP;
+		/** Width and height of the button. */
+		static final int SIZE = 20;
 		/** {@link ChatFormatting#YELLOW}, and the shadow the font gives it. */
 		private static final int COLOR = 0xFFFFFF55;
 		private static final int SHADOW = 0xFF3F3F15;
 
-		UndoButton(String label, OnPress onPress) {
-			super(0, 0, 0, 0, Component.literal(label), onPress, DEFAULT_NARRATION);
+		UndoButton(OnPress onPress) {
+			super(GAP, 6, SIZE, SIZE, Component.literal(UNDO), onPress, DEFAULT_NARRATION);
 		}
 
 		@Override
 		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 			extractDefaultSprite(graphics);
-			Font font = Minecraft.getInstance().font;
-			// Centred while it fits; squeezed by the buttons beside it, it starts at the left and is cut off at the right.
-			int left = Math.max(getX() + BUTTON_PADDING / 4, getX() + (getWidth() - ICON_ROOM - font.width(getMessage())) / 2);
-			// The arrow sits on the text's line, as a glyph would.
-			int top = getY() + (getHeight() - font.lineHeight) / 2 + 1;
-			graphics.enableScissor(getX() + 2, getY(), getRight() - 2, getBottom());
+			int left = getX() + (getWidth() - ARROW_WIDTH) / 2;
+			int top = getY() + (getHeight() - ARROW.length) / 2;
 			for (int pass = 0; pass < 2; pass++) {
 				int offset = pass == 0 ? 1 : 0;
 				int color = ARGB.multiplyAlpha(pass == 0 ? SHADOW : COLOR, alpha);
@@ -1222,9 +1236,6 @@ public final class BuildBrowserScreen extends Screen {
 					}
 				}
 			}
-			int textColor = active ? 0xFFFFFFFF : 0xFFA0A0A0;
-			graphics.text(font, getMessage(), left + ICON_ROOM, top, ARGB.multiplyAlpha(textColor, alpha));
-			graphics.disableScissor();
 		}
 	}
 

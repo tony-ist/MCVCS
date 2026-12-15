@@ -24,7 +24,7 @@ public final class ClientUndo {
 	}
 
 	/**
-	 * What undo would take back, or null if nothing. A placed copy that was since saved, loaded or removed counts as
+	 * What undo would take back, or null if nothing. A placed or saved copy that was since loaded or removed counts as
 	 * nothing, since the server would refuse it; it only finds out when asked.
 	 */
 	public static @Nullable UndoPayload available() {

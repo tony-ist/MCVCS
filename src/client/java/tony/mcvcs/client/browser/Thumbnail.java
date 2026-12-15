@@ -48,10 +48,10 @@ public final class Thumbnail {
 	private @Nullable ThumbnailMesh mesh;
 
 	/**
-	 * Which preview this is. The extent is part of it because a deleted build's name can be taken again, and a new
-	 * build's v1 is not the old one's; extents that differ tell the two apart in all but the unluckiest case.
+	 * Which preview this is. When the version was saved is part of it because a version can be undone and its number
+	 * saved again, and a deleted build's name can be taken again; neither new version is the old one.
 	 */
-	public record Key(String build, int version, BuildBox extent) {
+	public record Key(String build, int version, BuildBox extent, long saved) {
 	}
 
 	Thumbnail(Key key) {

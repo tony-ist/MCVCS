@@ -104,6 +104,7 @@ public final class VcsCommandCommit {
 
 		try {
 			BuildSaver.save(player, placement.in(build), level);
+			VcsCommandUndo.rememberSave(player, placement, version);
 			BuildRegistry.select(player, build, placement.name());
 
 			VcsMessages.success(source, () -> Component.literal("Saved ").append(VcsMessages.placement(placement)).append(" as " + committed.versionLabel(version) + " (" + box.volume() + " blocks)"));

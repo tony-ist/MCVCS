@@ -8,6 +8,7 @@ import net.minecraft.network.codec.StreamCodec;
 import io.netty.buffer.ByteBuf;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.build.BuildStorage;
 
 /**
  * What the builds overlay shows of one build before its previews have arrived: its name and every committed version
@@ -41,7 +42,7 @@ public record BuildSummary(String name, List<Version> versions, int placements, 
 	/** The summary of {@code build} with all its versions. */
 	public static BuildSummary of(Build build) {
 		List<Version> versions = build.versionNumbers().stream()
-			.map(version -> new Version(version, build.tagsOf(version), build.extent(version)))
+			.map(version -> new Version(version, build.tagsOf(version), build.extent(version), BuildStorage.savedAt(build.name(), version)))
 			.toList();
 		return new BuildSummary(build.name(), versions, build.placements().size(), List.copyOf(build.placementsInOtherWorlds().keySet()));
 	}
@@ -77,12 +78,14 @@ public record BuildSummary(String name, List<Version> versions, int placements, 
 	 * @param version the version number
 	 * @param tags    its tags, sorted; empty if it has none
 	 * @param extent  its extent in build space
+	 * @param saved   when it was saved, see {@link BuildStorage#savedAt}
 	 */
-	public record Version(int version, List<String> tags, BuildBox extent) {
+	public record Version(int version, List<String> tags, BuildBox extent, long saved) {
 		public static final StreamCodec<ByteBuf, Version> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Version::version,
 			ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Version::tags,
 			BuildBox.STREAM_CODEC, Version::extent,
+			ByteBufCodecs.VAR_LONG, Version::saved,
 			Version::new
 		);
 

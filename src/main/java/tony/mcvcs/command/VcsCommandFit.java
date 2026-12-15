@@ -102,6 +102,7 @@ public final class VcsCommandFit {
 
 		try {
 			BuildSaver.save(player, placement.in(build), level);
+			VcsCommandUndo.rememberSave(player, placement, version);
 			BuildRegistry.select(player, build, placement.name());
 
 			String verb = fitted.contains(box) ? "Expanded" : box.contains(fitted) ? "Shrank" : "Fitted";

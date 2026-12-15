@@ -38,7 +38,8 @@ import tony.mcvcs.network.ThumbnailRequestPayload;
  * it is open. Previews are asked for as the list arrives, for every build no bigger than
  * {@link ClientConfig.Settings#autoDownloadLimit}, and for a bigger one when its cell is clicked. A version never
  * changes once committed, so a preview is asked for once and kept until the client leaves the server; a refreshed
- * list that names a newer version gets a new preview for it, and one that failed is asked for again.
+ * list that names a newer version, or the same one undone and saved again, gets a new preview for it, and
+ * one that failed is asked for again.
  * <p>
  * Blocks arrive on the client thread; the mesh is built on a thread of its own, one preview at a time, and put on the
  * GPU back on the client thread.
@@ -244,7 +245,7 @@ public final class BuildBrowser {
 	}
 
 	private static Thumbnail.Key key(BuildSummary build, BuildSummary.Version version) {
-		return new Thumbnail.Key(build.name(), version.version(), version.extent());
+		return new Thumbnail.Key(build.name(), version.version(), version.extent(), version.saved());
 	}
 
 	private static void list(BuildListPayload payload) {

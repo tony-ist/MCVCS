@@ -32,6 +32,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.UUIDUtil;
 
 import org.jspecify.annotations.Nullable;
+import tony.mcvcs.MCVCS;
 
 /**
  * Everything the mod keeps on disk, under {@code mcvcs/} in the game directory:
@@ -192,6 +193,33 @@ public final class BuildStorage {
 			throw new NoSuchFileException(file.toString());
 		}
 		writeJson(file, Build.codec(build.world()), build);
+	}
+
+	/**
+	 * Records {@code build}, which has just lost the version after its newest one, see {@link Build#withoutLastVersion},
+	 * and removes that version's schematic. One that cannot be removed does no harm: nothing reads it any more, and the
+	 * next save overwrites it.
+	 */
+	public static void deleteLastVersion(Build build) throws IOException {
+		update(build);
+		Path file = schematicFile(build.name(), build.version() + 1);
+		try {
+			Files.deleteIfExists(file);
+		} catch (IOException e) {
+			MCVCS.LOGGER.warn("Failed to delete {}", file, e);
+		}
+	}
+
+	/**
+	 * When version {@code version} of the build called {@code name} was saved, in milliseconds, or 0 if that cannot be
+	 * told. Tells a version from an undone one that had the same number.
+	 */
+	public static long savedAt(String name, int version) {
+		try {
+			return Files.getLastModifiedTime(schematicFile(name, version)).toMillis();
+		} catch (IOException e) {
+			return 0;
+		}
 	}
 
 	/**
