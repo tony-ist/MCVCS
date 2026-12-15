@@ -54,13 +54,13 @@ public final class VcsCommandHelp {
 
 	/** The overview: a bordered {@code Help} box with how to get going, then the listing. */
 	static int run(CommandSourceStack source) {
-		source.sendSuccess(() -> VcsMessages.header("MCVCS Help"), false);
-		source.sendSuccess(() -> Component.literal("MCVCS saves versions of your builds. Run ").append(ChatButtons.template("/vcs create <buildname>"))
+		VcsMessages.success(source, () -> VcsMessages.header("MCVCS Help"));
+		VcsMessages.success(source, () -> Component.literal("MCVCS saves versions of your builds. Run ").append(ChatButtons.template("/vcs create <buildname>"))
 			.append(" and hit any block of your build to save it as version 1. Keep building and run ")
-			.append(ChatButtons.command("/vcs save")).append(" to save the next version. Press B to see all your builds. Click ? next to a command for details.").withStyle(ChatFormatting.WHITE), false);
+			.append(ChatButtons.command("/vcs save")).append(" to save the next version. Press B to see all your builds. Click ? next to a command for details.").withStyle(ChatFormatting.WHITE));
 		List<VcsHelp> usable = ALL.stream().filter(help -> usable(source, help)).toList();
 		for (VcsHelp help : usable) {
-			source.sendSuccess(help::listingLine, false);
+			VcsMessages.success(source, help::listingLine);
 		}
 		return usable.size();
 	}
@@ -69,7 +69,7 @@ public final class VcsCommandHelp {
 	static int run(CommandSourceStack source, String name) {
 		Optional<VcsHelp> help = ALL.stream().filter(candidate -> candidate.name().equals(name) && usable(source, candidate)).findFirst();
 		if (help.isEmpty()) {
-			source.sendFailure(Component.literal("No command /vcs " + name + "; run ").append(ChatButtons.command("/vcs help")).append(" to list them"));
+			VcsMessages.failure(source, Component.literal("No command /vcs " + name + "; run ").append(ChatButtons.command("/vcs help")).append(" to list them"));
 			return 0;
 		}
 		help.get().send(source);

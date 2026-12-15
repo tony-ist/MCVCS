@@ -30,7 +30,7 @@ public final class VcsCommandDeselect {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(Component.literal("Nothing selected"));
+			VcsMessages.failure(source, Component.literal("Nothing selected"));
 			return 0;
 		}
 
@@ -39,7 +39,7 @@ public final class VcsCommandDeselect {
 			BuildRegistry.deselect(player);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to deselect '{}' for {}", label, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save selection: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save selection: " + e.getMessage()));
 			return 0;
 		}
 		// A preview or diff shows a version of the placement that is no longer selected, so it goes with the selection.
@@ -49,7 +49,7 @@ public final class VcsCommandDeselect {
 		if (DiffSender.canSend(player)) {
 			DiffSender.clear(player);
 		}
-		source.sendSuccess(() -> Component.literal("Deselected ").append(VcsMessages.name(label)), false);
+		VcsMessages.success(source, () -> Component.literal("Deselected ").append(VcsMessages.name(label)));
 		return 1;
 	}
 }

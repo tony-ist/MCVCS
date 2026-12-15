@@ -16,6 +16,7 @@ import com.mojang.brigadier.suggestion.Suggestion;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.Gui;
@@ -24,6 +25,7 @@ import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
@@ -167,6 +169,27 @@ final class VcsTestSupport {
 	static void runCommand(ClientGameTestContext context, String command) {
 		context.runOnClient(client -> client.player.connection.sendCommand(command));
 		context.waitTicks(2);
+	}
+
+	/**
+	 * {@code message} without the {@code [MCVCS] } every chat message of the mod starts with. One that lacks it, or
+	 * where the name is not gold, comes back marked as such, so that a test expecting a reply of ours fails on it.
+	 */
+	static Component withoutPrefix(Component message) {
+		Component reply = message;
+		// A refusal comes wrapped once more, in red.
+		while (reply.getSiblings().size() == 1 && reply.plainCopy().getString().isEmpty()) {
+			reply = reply.getSiblings().get(0);
+		}
+		List<Component> parts = reply.getSiblings();
+		if (parts.size() == 2 && parts.get(0).getString().equals("[MCVCS] ")) {
+			boolean gold = parts.get(0).getSiblings().stream().anyMatch(part -> part.getString().equals("MCVCS")
+				&& TextColor.fromLegacyFormat(ChatFormatting.GOLD).equals(part.getStyle().getColor()));
+			if (gold) {
+				return parts.get(1);
+			}
+		}
+		return Component.literal("(no golden [MCVCS]) ").append(message);
 	}
 
 	/** What the server offers to complete {@code command} (without the leading slash) with, as the player would see. */

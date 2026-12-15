@@ -39,7 +39,7 @@ public final class VcsCommandSelect {
 	static int run(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		PendingClick.arm(player, Component.literal("Hit a block of a build to select it"), VcsCommandSelect::selectAt);
-		source.sendSuccess(() -> Component.literal("Hit a block of a build, or right-click it with an empty hand, to select it"), false);
+		VcsMessages.success(source, () -> Component.literal("Hit a block of a build, or right-click it with an empty hand, to select it"));
 		return 1;
 	}
 
@@ -52,20 +52,20 @@ public final class VcsCommandSelect {
 		PendingClick.disarm(player);
 		Optional<Build> found = BuildRegistry.find(source.getServer(), buildName);
 		if (found.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; create it with ").append(ChatButtons.command("/vcs create " + buildName)));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; create it with ").append(ChatButtons.command("/vcs create " + buildName)));
 			return 0;
 		}
 
 		Build build = found.get();
 		if (build.placements().isEmpty()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is not in this world; run ").append(ChatButtons.command("/vcs place " + buildName)).append(" to put a copy here"));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is not in this world; run ").append(ChatButtons.command("/vcs place " + buildName)).append(" to put a copy here"));
 			return 0;
 		}
 		if (build.placements().size() > 1) {
 			PendingClick.arm(player, Component.literal("Hit a block of ").append(VcsMessages.name(buildName)).append(" to select it"),
 				VcsCommandSelect::selectAt);
-			source.sendSuccess(() -> Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has " + build.placements().size()
-				+ " copies (" + String.join(", ", build.placementNames()) + "); hit a block of the one you want"), false);
+			VcsMessages.success(source, () -> Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has " + build.placements().size()
+				+ " copies (" + String.join(", ", build.placementNames()) + "); hit a block of the one you want"));
 			return 1;
 		}
 		return select(source, player, new BuildPlacement(build, build.placementNames().getFirst(), build.placements().values().iterator().next()));
@@ -77,12 +77,12 @@ public final class VcsCommandSelect {
 		PendingClick.disarm(player);
 		Optional<Build> build = BuildRegistry.find(source.getServer(), buildName);
 		if (build.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; create it with ").append(ChatButtons.command("/vcs create " + buildName)));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; create it with ").append(ChatButtons.command("/vcs create " + buildName)));
 			return 0;
 		}
 		Optional<BuildPlacement> placement = BuildPlacement.of(build.get(), placementName);
 		if (placement.isEmpty()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has no copy ").append(VcsMessages.name(placementName))
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has no copy ").append(VcsMessages.name(placementName))
 				.append("; it has " + (build.get().placements().isEmpty() ? "none" : String.join(", ", build.get().placementNames()))));
 			return 0;
 		}
@@ -97,7 +97,7 @@ public final class VcsCommandSelect {
 		CommandSourceStack source = player.createCommandSourceStack();
 		Optional<BuildPlacement> placement = BuildRegistry.at(level.getServer(), level.dimension(), pos);
 		if (placement.isEmpty()) {
-			source.sendFailure(Component.literal("No build at " + pos.toShortString() + "; run ")
+			VcsMessages.failure(source, Component.literal("No build at " + pos.toShortString() + "; run ")
 				.append(ChatButtons.command("/vcs select")).append(" to try another block"));
 			return;
 		}
@@ -110,11 +110,11 @@ public final class VcsCommandSelect {
 			BuildRegistry.select(player, placement);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to select '{}' for {}", placement.label(), player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save selection: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save selection: " + e.getMessage()));
 			return 0;
 		}
-		source.sendSuccess(() -> Component.literal("Selected ").append(VcsMessages.placement(placement))
-			.append(" (v" + placement.head() + " of " + placement.build().version() + ", " + placement.box().volume() + " blocks)"), false);
+		VcsMessages.success(source, () -> Component.literal("Selected ").append(VcsMessages.placement(placement))
+			.append(" (v" + placement.head() + " of " + placement.build().version() + ", " + placement.box().volume() + " blocks)"));
 		return 1;
 	}
 }

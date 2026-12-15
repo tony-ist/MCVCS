@@ -80,14 +80,14 @@ public final class VcsCommandUnplace {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 
 		BuildPlacement placement = selected.get();
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
@@ -102,10 +102,10 @@ public final class VcsCommandUnplace {
 		}
 
 		PENDING.put(player.getUUID(), new Pending(placement.build().name(), placement.name(), keep));
-		source.sendSuccess(() -> Component.empty().append(VcsMessages.placement(placement)).append(" has " + VcsMessages.unsavedChanges(uncommitted)
+		VcsMessages.success(source, () -> Component.empty().append(VcsMessages.placement(placement)).append(" has " + VcsMessages.unsavedChanges(uncommitted)
 			+ " since v" + placement.head() + ", which removing it would delete" + (keep ? ", though its blocks would stay" : "")
 			+ ". Run ").append(ChatButtons.command("/vcs save")).append(" to save them first, ").append(ChatButtons.command("/vcs changes"))
-			.append(" to see them, or ").append(ChatButtons.command("/vcs confirmUnplace")).append(" to remove it anyway."), false);
+			.append(" to see them, or ").append(ChatButtons.command("/vcs confirmUnplace")).append(" to remove it anyway."));
 		return 1;
 	}
 
@@ -115,14 +115,14 @@ public final class VcsCommandUnplace {
 		MinecraftServer server = source.getServer();
 		Pending pending = PENDING.remove(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to confirm; run ").append(ChatButtons.command("/vcs unplace")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to confirm; run ").append(ChatButtons.command("/vcs unplace")).append(" first"));
 			return 0;
 		}
 
 		// The build may have gone, or the placement been removed by someone else, since they asked.
 		Optional<BuildPlacement> found = BuildRegistry.find(server, pending.build()).flatMap(build -> BuildPlacement.of(build, pending.placement()));
 		if (found.isEmpty()) {
-			source.sendFailure(Component.literal("No copy ").append(VcsMessages.name(pending.build() + Build.LABEL_SEPARATOR + pending.placement())).append(" in this world"));
+			VcsMessages.failure(source, Component.literal("No copy ").append(VcsMessages.name(pending.build() + Build.LABEL_SEPARATOR + pending.placement())).append(" in this world"));
 			return 0;
 		}
 		return remove(source, player, found.get(), pending.keep());
@@ -136,10 +136,10 @@ public final class VcsCommandUnplace {
 		if (!untrack(source, player, placement, keep)) {
 			return 0;
 		}
-		source.sendSuccess(() -> Component.literal(keep ? "Stopped tracking a copy of " : "Removed a copy of ")
+		VcsMessages.success(source, () -> Component.literal(keep ? "Stopped tracking a copy of " : "Removed a copy of ")
 			.append(VcsMessages.placement(placement))
 			.append("; build ").append(VcsMessages.name(placement.build().name()))
-			.append(keep ? " is unchanged" : " is not removed"), false);
+			.append(keep ? " is unchanged" : " is not removed"));
 		return 1;
 	}
 
@@ -154,7 +154,7 @@ public final class VcsCommandUnplace {
 		if (!keep) {
 			ServerLevel level = server.getLevel(placement.dimension());
 			if (level == null) {
-				source.sendFailure(VcsMessages.missingDimension(placement));
+				VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 				return false;
 			}
 			// The way a checkout empties a box: without block updates.
@@ -166,7 +166,7 @@ public final class VcsCommandUnplace {
 			BuildStorage.clearSelectionsOf(placement.build().world(), placement.build().name(), placement.name());
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to unplace '{}' for {}", placement.label(), player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to remove copy: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to remove copy: " + e.getMessage()));
 			return false;
 		}
 		MCVCS.LOGGER.info("{} unplaced '{}' at {}, {}", player.getGameProfile().name(), placement.label(), box.min().toShortString(),

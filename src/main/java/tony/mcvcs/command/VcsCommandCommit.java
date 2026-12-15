@@ -54,7 +54,7 @@ public final class VcsCommandCommit {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 
@@ -62,12 +62,12 @@ public final class VcsCommandCommit {
 		// Checked before anything is saved, so a tag that cannot be given leaves no untagged version behind.
 		Optional<MutableComponent> refusal = tag == null ? Optional.empty() : VcsCommandTag.refusal(placement.build(), tag);
 		if (refusal.isPresent()) {
-			source.sendFailure(refusal.get().append("; nothing was saved"));
+			VcsMessages.failure(source, refusal.get().append("; nothing was saved"));
 			return 0;
 		}
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
@@ -79,7 +79,7 @@ public final class VcsCommandCommit {
 			if (tag != null) {
 				nothing.append("; run ").append(ChatButtons.command("/vcs label " + placement.head() + " " + tag)).append(" to label that version");
 			}
-			source.sendFailure(nothing);
+			VcsMessages.failure(source, nothing);
 			return 0;
 		}
 		BuildBox extent = placement.build().extent(placement.head());
@@ -98,14 +98,14 @@ public final class VcsCommandCommit {
 			BuildSaver.save(player, placement.in(build), level);
 			BuildRegistry.select(player, build, placement.name());
 
-			source.sendSuccess(() -> Component.literal("Saved ").append(VcsMessages.placement(placement)).append(" as " + committed.versionLabel(version) + " (" + box.volume() + " blocks)"), false);
+			VcsMessages.success(source, () -> Component.literal("Saved ").append(VcsMessages.placement(placement)).append(" as " + committed.versionLabel(version) + " (" + box.volume() + " blocks)"));
 			if (!enclosed) {
-				source.sendSuccess(VcsCommandCommit::notEnclosedWarning, false);
+				VcsMessages.success(source, VcsCommandCommit::notEnclosedWarning);
 			}
 			return 1;
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to commit '{}' as v{} for {}", placement.label(), version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save: " + e.getMessage()));
 			return 0;
 		}
 	}

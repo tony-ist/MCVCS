@@ -112,13 +112,13 @@ public final class VcsCommandUndo {
 		ServerPlayer player = source.getPlayerOrException();
 		Undo undo = LAST.get(player.getUUID());
 		if (undo == null) {
-			source.sendFailure(Component.literal("Nothing to undo; undo takes back the last copy you placed"));
+			VcsMessages.failure(source, Component.literal("Nothing to undo; undo takes back the last copy you placed"));
 			return 0;
 		}
 		ServerLevel level = source.getServer().getLevel(undo.dimension());
 		if (level == null) {
 			forget(player);
-			source.sendFailure(Component.literal("Can't undo: it is in " + undo.dimension().identifier() + ", which does not exist here"));
+			VcsMessages.failure(source, Component.literal("Can't undo: it is in " + undo.dimension().identifier() + ", which does not exist here"));
 			return 0;
 		}
 		return switch (undo) {
@@ -136,14 +136,14 @@ public final class VcsCommandUndo {
 				&& placement.orientation().equals(undo.orientation()) && placement.dimension().equals(undo.dimension()));
 		if (found.isEmpty()) {
 			forget(player);
-			source.sendFailure(Component.literal("Can't undo: ").append(VcsMessages.name(label)).append(" was saved, loaded or removed since you placed it"));
+			VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.name(label)).append(" was saved, loaded or removed since you placed it"));
 			return 0;
 		}
 		BuildPlacement placement = found.get();
 
 		int changed = changesSince(placement, level, player);
 		if (changed != 0) {
-			source.sendFailure(Component.literal("Can't undo: ").append(VcsMessages.placement(placement)).append(" has "
+			VcsMessages.failure(source, Component.literal("Can't undo: ").append(VcsMessages.placement(placement)).append(" has "
 				+ (changed < 0 ? "changes" : VcsMessages.unsavedChanges(changed)) + " since you placed it, which undo would delete"));
 			return 0;
 		}
@@ -161,8 +161,8 @@ public final class VcsCommandUndo {
 			undo.dimension().identifier());
 
 		int restored = overwritten == null ? 0 : nonAir(overwritten);
-		source.sendSuccess(() -> Component.literal("Removed ").append(VcsMessages.placement(placement)).append(", the copy you placed")
-			.append(restored == 0 ? "" : ", and put back the " + restored + (restored == 1 ? " block" : " blocks") + " it overwrote"), false);
+		VcsMessages.success(source, () -> Component.literal("Removed ").append(VcsMessages.placement(placement)).append(", the copy you placed")
+			.append(restored == 0 ? "" : ", and put back the " + restored + (restored == 1 ? " block" : " blocks") + " it overwrote"));
 		return 1;
 	}
 
@@ -172,7 +172,7 @@ public final class VcsCommandUndo {
 		long changed = BuildDiff.between(pasted, BoxSnapshot.ofLevel(pasted.box(), level)).changes().stream()
 			.filter(change -> !change.from().isAir()).count();
 		if (changed > 0) {
-			source.sendFailure(Component.literal("Can't undo: " + changed + (changed == 1 ? " block" : " blocks") + " you pasted of ")
+			VcsMessages.failure(source, Component.literal("Can't undo: " + changed + (changed == 1 ? " block" : " blocks") + " you pasted of ")
 				.append(VcsMessages.name(undo.build())).append(changed == 1 ? " has" : " have").append(" changed since, which undo would delete"));
 			return 0;
 		}
@@ -182,8 +182,8 @@ public final class VcsCommandUndo {
 		int count = nonAir(pasted);
 		MCVCS.LOGGER.info("{} undid pasting '{}' v{} at {} in {}, {} blocks", player.getGameProfile().name(), undo.build(), undo.version(),
 			pasted.box().min().toShortString(), undo.dimension().identifier(), count);
-		source.sendSuccess(() -> Component.literal("Removed the " + count + (count == 1 ? " block" : " blocks") + " of ")
-			.append(VcsMessages.name(undo.build())).append(" you pasted"), false);
+		VcsMessages.success(source, () -> Component.literal("Removed the " + count + (count == 1 ? " block" : " blocks") + " of ")
+			.append(VcsMessages.name(undo.build())).append(" you pasted"));
 		return 1;
 	}
 

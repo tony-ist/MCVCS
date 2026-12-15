@@ -132,7 +132,7 @@ public final class VcsCommandPlace {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<Build> found = BuildRegistry.find(source.getServer(), buildName);
 		if (found.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
 			return 0;
 		}
 		Build build = found.get();
@@ -157,10 +157,10 @@ public final class VcsCommandPlace {
 		MCVCS.LOGGER.info("{} is pasting build '{}' v{}, previewed at {} in {}",
 			player.getGameProfile().name(), buildName, pasted, box.min().toShortString(), level.dimension().identifier());
 
-		source.sendSuccess(() -> Component.literal("Showing ").append(VcsMessages.name(buildName))
+		VcsMessages.success(source, () -> Component.literal("Showing ").append(VcsMessages.name(buildName))
 			.append(" " + build.versionLabel(pasted) + " to paste (" + VcsMessages.size(box) + ")")
 			.append("; hold Left Alt and scroll to move it, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmPlace"))
-			.append(" to paste it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"), false);
+			.append(" to paste it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"));
 		return 1;
 	}
 
@@ -173,7 +173,7 @@ public final class VcsCommandPlace {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<Build> found = BuildRegistry.find(source.getServer(), buildName);
 		if (found.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
 			return 0;
 		}
 
@@ -188,7 +188,7 @@ public final class VcsCommandPlace {
 			return 0;
 		}
 		if (build.placement(name).isPresent()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" already has a copy called ").append(VcsMessages.name(name)));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" already has a copy called ").append(VcsMessages.name(name)));
 			return 0;
 		}
 
@@ -210,10 +210,10 @@ public final class VcsCommandPlace {
 		MCVCS.LOGGER.info("{} is placing build '{}' v{} as placement '{}', previewed at {} in {}",
 			player.getGameProfile().name(), buildName, placed, name, box.min().toShortString(), level.dimension().identifier());
 
-		source.sendSuccess(() -> Component.literal("Showing ").append(VcsMessages.name(buildName + Build.LABEL_SEPARATOR + name))
+		VcsMessages.success(source, () -> Component.literal("Showing ").append(VcsMessages.name(buildName + Build.LABEL_SEPARATOR + name))
 			.append(" " + build.versionLabel(placed) + " (" + VcsMessages.size(box) + ", " + box.volume() + " blocks)")
 			.append("; hold Left Alt and scroll to move it, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmPlace"))
-			.append(" to place it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"), false);
+			.append(" to place it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"));
 		return 1;
 	}
 
@@ -222,7 +222,7 @@ public final class VcsCommandPlace {
 		ServerPlayer player = source.getPlayerOrException();
 		Pending pending = PENDING.get(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to place; run ").append(ChatButtons.template("/vcs place <buildname>")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to place; run ").append(ChatButtons.template("/vcs place <buildname>")).append(" first"));
 			return 0;
 		}
 
@@ -231,24 +231,24 @@ public final class VcsCommandPlace {
 		Optional<Build> found = BuildRegistry.find(server, pending.build());
 		if (found.isEmpty()) {
 			drop(player);
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(pending.build())).append(" any more"));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(pending.build())).append(" any more"));
 			return 0;
 		}
 		Build build = found.get();
 		if (!pending.paste() && build.placement(pending.placement()).isPresent()) {
 			drop(player);
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(pending.build())).append(" already has a copy called ").append(VcsMessages.name(pending.placement())));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(pending.build())).append(" already has a copy called ").append(VcsMessages.name(pending.placement())));
 			return 0;
 		}
 		if (pending.version() > build.version()) {
 			drop(player);
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(pending.build())).append(" only has versions 1 to " + build.version()));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(pending.build())).append(" only has versions 1 to " + build.version()));
 			return 0;
 		}
 		ServerLevel level = server.getLevel(pending.dimension());
 		if (level == null) {
 			drop(player);
-			source.sendFailure(Component.literal("The copy is in " + pending.dimension().identifier() + ", which does not exist here"));
+			VcsMessages.failure(source, Component.literal("The copy is in " + pending.dimension().identifier() + ", which does not exist here"));
 			return 0;
 		}
 
@@ -272,12 +272,12 @@ public final class VcsCommandPlace {
 		ServerPlayer player = source.getPlayerOrException();
 		Pending pending = PENDING.get(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to cancel; run ").append(ChatButtons.template("/vcs place <buildname>")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to cancel; run ").append(ChatButtons.template("/vcs place <buildname>")).append(" first"));
 			return 0;
 		}
 
 		drop(player);
-		source.sendSuccess(() -> Component.literal("Dropped the copy of ").append(VcsMessages.name(pending.label())).append("; nothing was placed"), false);
+		VcsMessages.success(source, () -> Component.literal("Dropped the copy of ").append(VcsMessages.name(pending.label())).append("; nothing was placed"));
 		return 1;
 	}
 
@@ -319,11 +319,11 @@ public final class VcsCommandPlace {
 		try {
 			return BuildStorage.readSchematic(buildName, version);
 		} catch (NoSuchFileException e) {
-			source.sendFailure(VcsMessages.missingVersion(buildName, version));
+			VcsMessages.failure(source, VcsMessages.missingVersion(buildName, version));
 			return null;
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to read build '{}' v{} for {}", buildName, version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to load v" + version + ": " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to load v" + version + ": " + e.getMessage()));
 			return null;
 		}
 	}
@@ -346,14 +346,14 @@ public final class VcsCommandPlace {
 		// Every block belongs to at most one placement, whatever is standing there.
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), level.dimension(), box, null);
 		if (overlapping.isPresent()) {
-			source.sendFailure(Component.literal("Placing build ").append(VcsMessages.name(buildName)).append(" here would overlap ")
+			VcsMessages.failure(source, Component.literal("Placing build ").append(VcsMessages.name(buildName)).append(" here would overlap ")
 				.append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
 			return 0;
 		}
 		// Blocks that are in the way are not part of any build, so they are only overwritten when asked for.
 		int inTheWay = nonAir(box, level);
 		if (inTheWay > 0 && !force) {
-			source.sendFailure(Component.literal("Placing build ").append(VcsMessages.name(buildName)).append(" here would overwrite " + inTheWay
+			VcsMessages.failure(source, Component.literal("Placing build ").append(VcsMessages.name(buildName)).append(" here would overwrite " + inTheWay
 				+ (inTheWay == 1 ? " block" : " blocks") + " in the way; move somewhere clear or add " + VcsCommand.FORCE + " to overwrite them"));
 			return 0;
 		}
@@ -364,7 +364,7 @@ public final class VcsCommandPlace {
 			BuildPlacer.place(level, List.of(box), schematic, box, orientation);
 		} catch (IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to place build '{}' v{} for {}", buildName, placed, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to place: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to place: " + e.getMessage()));
 			return 0;
 		}
 
@@ -376,14 +376,14 @@ public final class VcsCommandPlace {
 			BuildRegistry.select(player, updated, name);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to record placement '{}' of build '{}' for {}", name, buildName, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Placed build ").append(VcsMessages.name(buildName)).append(" but failed to remember the copy: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Placed build ").append(VcsMessages.name(buildName)).append(" but failed to remember the copy: " + e.getMessage()));
 			return 0;
 		}
 		VcsCommandUndo.remember(player, new VcsCommandUndo.PlaceUndo(buildName, name, placed, level.dimension(), box, orientation, overwritten));
 		MCVCS.LOGGER.info("{} placed build '{}' v{} as placement '{}' at {} in {}, overwriting {} blocks",
 			player.getGameProfile().name(), buildName, placed, name, box.min().toShortString(), level.dimension().identifier(), inTheWay);
 
-		source.sendSuccess(() -> {
+		VcsMessages.success(source, () -> {
 			MutableComponent message = Component.literal("Placed ").append(VcsMessages.name(buildName + Build.LABEL_SEPARATOR + name))
 				.append(" " + build.versionLabel(placed) + " (" + VcsMessages.size(box) + ", " + box.volume() + " blocks) at " + box.min().toShortString());
 			if (inTheWay > 0) {
@@ -391,7 +391,7 @@ public final class VcsCommandPlace {
 				message.append(", overwriting " + inTheWay + (inTheWay == 1 ? " block" : " blocks") + " that stood there");
 			}
 			return message;
-		}, false);
+		});
 		return 1;
 	}
 
@@ -412,7 +412,7 @@ public final class VcsCommandPlace {
 			blocks = BoxSnapshot.ofSchematic(box, schematic, box, orientation);
 		} catch (IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to paste build '{}' v{} for {}", buildName, pasted, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to paste: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to paste: " + e.getMessage()));
 			return 0;
 		}
 		int count = 0;
@@ -426,7 +426,7 @@ public final class VcsCommandPlace {
 			}
 		}
 		if (inTheWay > 0) {
-			source.sendFailure(Component.literal("Pasting build ").append(VcsMessages.name(buildName)).append(" here would overwrite " + inTheWay
+			VcsMessages.failure(source, Component.literal("Pasting build ").append(VcsMessages.name(buildName)).append(" here would overwrite " + inTheWay
 				+ (inTheWay == 1 ? " block" : " blocks") + " in the way; move it somewhere clear"));
 			return 0;
 		}
@@ -436,8 +436,8 @@ public final class VcsCommandPlace {
 		MCVCS.LOGGER.info("{} pasted build '{}' v{} at {} in {}, {} blocks",
 			player.getGameProfile().name(), buildName, pasted, box.min().toShortString(), level.dimension().identifier(), count);
 		int pastedCount = count;
-		source.sendSuccess(() -> Component.literal("Pasted ").append(VcsMessages.name(buildName))
-			.append(" " + build.versionLabel(pasted) + " (" + pastedCount + (pastedCount == 1 ? " block" : " blocks") + ") at " + box.min().toShortString()), false);
+		VcsMessages.success(source, () -> Component.literal("Pasted ").append(VcsMessages.name(buildName))
+			.append(" " + build.versionLabel(pasted) + " (" + pastedCount + (pastedCount == 1 ? " block" : " blocks") + ") at " + box.min().toShortString()));
 		return 1;
 	}
 
@@ -445,11 +445,11 @@ public final class VcsCommandPlace {
 	private static boolean withinHeight(CommandSourceStack source, ServerLevel level, String buildName, BuildBox box) {
 		// Blocks outside the build height cannot be set, so the copy would be cut off.
 		if (box.max().getY() > level.getMaxY()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too high here; move it down"));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too high here; move it down"));
 			return false;
 		}
 		if (box.min().getY() < level.getMinY()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too low here; move it up"));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is too low here; move it up"));
 			return false;
 		}
 		return true;

@@ -15,7 +15,7 @@ public final class VcsCommandVersion {
 	}
 
 	static int run(CommandSourceStack source) {
-		source.sendSuccess(() -> Component.literal("Server runs MCVCS " + VersionCheck.version()), false);
+		VcsMessages.success(source, () -> Component.literal("Server runs MCVCS " + VersionCheck.version()));
 		return 1;
 	}
 }

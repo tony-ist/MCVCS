@@ -31,7 +31,7 @@ public class VcsOverlayCommandGameTest extends VcsGameTest {
 	private static final List<Component> RECEIVED = new ArrayList<>();
 
 	static {
-		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(message); });
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(VcsTestSupport.withoutPrefix(message)); });
 	}
 
 	@Override
@@ -84,7 +84,7 @@ public class VcsOverlayCommandGameTest extends VcsGameTest {
 	}
 
 	private static void assertResult(OverlayCommandResultPayload result, boolean success, String message) {
-		if (result.success() != success || result.messages().size() != 1 || !result.messages().get(0).getString().startsWith(message)) {
+		if (result.success() != success || result.messages().size() != 1 || !VcsTestSupport.withoutPrefix(result.messages().get(0)).getString().startsWith(message)) {
 			throw new AssertionError("Expected " + (success ? "success" : "failure") + " with '" + message + "' but got " + describe(result));
 		}
 	}

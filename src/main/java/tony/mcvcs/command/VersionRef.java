@@ -73,7 +73,7 @@ record VersionRef(@Nullable Integer number, @Nullable String tag) {
 		if (tag != null) {
 			Optional<Integer> tagged = build.taggedVersion(tag);
 			if (tagged.isEmpty()) {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no version labeled " + tag));
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no version labeled " + tag));
 			}
 			return tagged;
 		}
@@ -81,7 +81,7 @@ record VersionRef(@Nullable Integer number, @Nullable String tag) {
 			return Optional.of(fallback);
 		}
 		if (!build.hasVersion(number)) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" only has versions 1 to " + build.version()));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(build.name())).append(" only has versions 1 to " + build.version()));
 			return Optional.empty();
 		}
 		return Optional.of(number);

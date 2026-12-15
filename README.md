@@ -234,7 +234,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save
-- MCVCS chat messages should start with golden \[MCVCS\]
 - Stop spamming chat with useless messages
 - Integrate with discord uploader to upload mcvcs build via discord
 - Better changes: maybe not calculate diffs on every overlay load
@@ -242,6 +241,8 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
 - Rename placement in overlay and command
+- Ability to preview versions from overlay
+- Make "fit bounding box" checked by default
 
 ### Nice to have
 

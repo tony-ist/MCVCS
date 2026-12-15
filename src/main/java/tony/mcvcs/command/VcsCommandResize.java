@@ -78,11 +78,11 @@ public final class VcsCommandResize {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 		if (!ServerPlayNetworking.canSend(player, ResizeBeginPayload.TYPE)) {
-			source.sendFailure(Component.literal("Resizing needs MCVCS on your client; use ").append(ChatButtons.command("/vcs fit")).append(" instead"));
+			VcsMessages.failure(source, Component.literal("Resizing needs MCVCS on your client; use ").append(ChatButtons.command("/vcs fit")).append(" instead"));
 			return 0;
 		}
 
@@ -90,9 +90,9 @@ public final class VcsCommandResize {
 		BuildBox box = placement.box();
 		PENDING.put(player.getUUID(), new Pending(placement.build().name(), placement.name(), box, box));
 		ServerPlayNetworking.send(player, new ResizeBeginPayload(placement.label(), placement.dimension(), box));
-		source.sendSuccess(() -> Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" (" + VcsMessages.size(box) + ")")
+		VcsMessages.success(source, () -> Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" (" + VcsMessages.size(box) + ")")
 			.append("; hold Left Alt and scroll to move the side you are looking at, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmResize"))
-			.append(" to save, or ").append(ChatButtons.command("/vcs cancelResize")).append(" to stop"), false);
+			.append(" to save, or ").append(ChatButtons.command("/vcs cancelResize")).append(" to stop"));
 		return 1;
 	}
 
@@ -104,45 +104,45 @@ public final class VcsCommandResize {
 		ServerPlayer player = source.getPlayerOrException();
 		Pending pending = PENDING.get(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to resize; run ").append(ChatButtons.command("/vcs resize")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to resize; run ").append(ChatButtons.command("/vcs resize")).append(" first"));
 			return 0;
 		}
 
 		Optional<BuildPlacement> found = BuildRegistry.find(source.getServer(), pending.build()).flatMap(build -> BuildPlacement.of(build, pending.placement()));
 		if (found.isEmpty()) {
 			drop(player);
-			source.sendFailure(Component.empty().append(VcsMessages.name(pending.label())).append(" is gone; nothing was resized"));
+			VcsMessages.failure(source, Component.empty().append(VcsMessages.name(pending.label())).append(" is gone; nothing was resized"));
 			return 0;
 		}
 		BuildPlacement placement = found.get();
 		if (!placement.box().equals(pending.original())) {
 			drop(player);
-			source.sendFailure(Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" changed since the resize began; run ")
+			VcsMessages.failure(source, Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" changed since the resize began; run ")
 				.append(ChatButtons.command("/vcs resize")).append(" again"));
 			return 0;
 		}
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
 			drop(player);
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
 		BuildBox box = placement.box();
 		BuildBox resized = pending.box();
 		if (resized.equals(box)) {
-			source.sendFailure(Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" is unchanged; move a side first, or run ")
+			VcsMessages.failure(source, Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" is unchanged; move a side first, or run ")
 				.append(ChatButtons.command("/vcs cancelResize")));
 			return 0;
 		}
 		if (resized.volume() > BoxExpansion.MAX_VOLUME) {
-			source.sendFailure(Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(resized) + " (" + resized.volume()
+			VcsMessages.failure(source, Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(resized) + " (" + resized.volume()
 				+ " blocks) would go past the limit of " + BoxExpansion.MAX_VOLUME + " blocks"));
 			return 0;
 		}
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), placement.dimension(), resized, placement);
 		if (overlapping.isPresent()) {
-			source.sendFailure(Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(resized))
+			VcsMessages.failure(source, Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(resized))
 				.append(" would overlap ").append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
 			return 0;
 		}
@@ -154,12 +154,12 @@ public final class VcsCommandResize {
 			BuildSaver.save(player, placement.in(build), level);
 			drop(player);
 			BuildRegistry.select(player, build, placement.name());
-			source.sendSuccess(() -> Component.literal("Resized ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "
-				+ VcsMessages.size(resized) + " (" + resized.volume() + " blocks) and saved it as v" + version), false);
+			VcsMessages.success(source, () -> Component.literal("Resized ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "
+				+ VcsMessages.size(resized) + " (" + resized.volume() + " blocks) and saved it as v" + version));
 			return 1;
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to resize '{}' to v{} for {}", placement.label(), version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save: " + e.getMessage()));
 			return 0;
 		}
 	}
@@ -169,11 +169,11 @@ public final class VcsCommandResize {
 		ServerPlayer player = source.getPlayerOrException();
 		Pending pending = PENDING.get(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to cancel; run ").append(ChatButtons.command("/vcs resize")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to cancel; run ").append(ChatButtons.command("/vcs resize")).append(" first"));
 			return 0;
 		}
 		drop(player);
-		source.sendSuccess(() -> Component.literal("Stopped resizing ").append(VcsMessages.name(pending.label())).append("; its box is unchanged"), false);
+		VcsMessages.success(source, () -> Component.literal("Stopped resizing ").append(VcsMessages.name(pending.label())).append("; its box is unchanged"));
 		return 1;
 	}
 

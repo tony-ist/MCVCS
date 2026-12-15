@@ -71,12 +71,12 @@ record VcsHelp(String name, String usage, String summary, String details, List<K
 	 * {@code /vcs <name> -h} does.
 	 */
 	void send(CommandSourceStack source) {
-		source.sendSuccess(() -> VcsMessages.header("Help for " + command()), false);
-		source.sendSuccess(() -> Component.literal("Usage: ").withStyle(ChatFormatting.GRAY).append(usageComponent()), false);
-		source.sendSuccess(() -> text(details), false);
+		VcsMessages.success(source, () -> VcsMessages.header("Help for " + command()));
+		VcsMessages.success(source, () -> Component.literal("Usage: ").withStyle(ChatFormatting.GRAY).append(usageComponent()));
+		VcsMessages.success(source, () -> text(details));
 		for (Key key : keys) {
-			source.sendSuccess(() -> Component.literal("  " + key.key()).withStyle(ChatFormatting.GOLD)
-				.append(Component.literal(": ").withStyle(ChatFormatting.WHITE)).append(text(key.description())), false);
+			VcsMessages.success(source, () -> Component.literal("  " + key.key()).withStyle(ChatFormatting.GOLD)
+				.append(Component.literal(": ").withStyle(ChatFormatting.WHITE)).append(text(key.description())));
 		}
 	}
 

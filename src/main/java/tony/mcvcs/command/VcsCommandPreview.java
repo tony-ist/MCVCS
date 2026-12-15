@@ -44,11 +44,11 @@ public final class VcsCommandPreview {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 		if (!PreviewSender.canSend(player)) {
-			source.sendFailure(Component.literal(NO_CLIENT_MOD));
+			VcsMessages.failure(source, Component.literal(NO_CLIENT_MOD));
 			return 0;
 		}
 
@@ -67,15 +67,15 @@ public final class VcsCommandPreview {
 			Schematic schematic = BuildStorage.readSchematic(build.name(), version);
 			PreviewSender.send(player, placement, version, schematic);
 
-			source.sendSuccess(() -> Component.literal("Previewing ").append(VcsMessages.placement(placement)).append(" at " + build.versionLabel(version)
-				+ " (" + box.volume() + " blocks); run ").append(ChatButtons.command("/vcs preview off")).append(" to stop"), false);
+			VcsMessages.success(source, () -> Component.literal("Previewing ").append(VcsMessages.placement(placement)).append(" at " + build.versionLabel(version)
+				+ " (" + box.volume() + " blocks); run ").append(ChatButtons.command("/vcs preview off")).append(" to stop"));
 			return 1;
 		} catch (NoSuchFileException e) {
-			source.sendFailure(VcsMessages.missingVersion(build.name(), version));
+			VcsMessages.failure(source, VcsMessages.missingVersion(build.name(), version));
 			return 0;
 		} catch (IOException | IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to preview '{}' at v{} for {}", placement.label(), version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to load v" + version + ": " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to load v" + version + ": " + e.getMessage()));
 			return 0;
 		}
 	}
@@ -84,12 +84,12 @@ public final class VcsCommandPreview {
 	static int off(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		if (!PreviewSender.canSend(player)) {
-			source.sendFailure(Component.literal(NO_CLIENT_MOD));
+			VcsMessages.failure(source, Component.literal(NO_CLIENT_MOD));
 			return 0;
 		}
 
 		PreviewSender.clear(player);
-		source.sendSuccess(() -> Component.literal("Preview off"), false);
+		VcsMessages.success(source, () -> Component.literal("Preview off"));
 		return 1;
 	}
 }

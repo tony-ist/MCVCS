@@ -60,18 +60,18 @@ public final class VcsCommandTag {
 		Build base = build;
 		if (replacing != null) {
 			if (build.taggedVersion(replacing).isEmpty()) {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + replacing));
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + replacing));
 				return 0;
 			}
 			base = build.withoutTag(replacing);
 		}
 		if (base.taggedVersion(tag).filter(tagged -> tagged == version).isPresent()) {
-			source.sendFailure(Component.literal("v" + version + " of build ").append(VcsMessages.name(build.name())).append(" is already labeled " + tag));
+			VcsMessages.failure(source, Component.literal("v" + version + " of build ").append(VcsMessages.name(build.name())).append(" is already labeled " + tag));
 			return 0;
 		}
 		Optional<MutableComponent> refusal = refusal(base, tag);
 		if (refusal.isPresent()) {
-			source.sendFailure(refusal.get());
+			VcsMessages.failure(source, refusal.get());
 			return 0;
 		}
 
@@ -80,7 +80,7 @@ public final class VcsCommandTag {
 			BuildStorage.update(tagged);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to tag '{}' v{} as '{}' for {}", build.name(), version, tag, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save label: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save label: " + e.getMessage()));
 			return 0;
 		}
 		MCVCS.LOGGER.info("{} tagged build '{}' v{} as '{}'{}", player.getGameProfile().name(), build.name(), version, tag,
@@ -89,9 +89,9 @@ public final class VcsCommandTag {
 		BuildSync.broadcast(source.getServer());
 
 		if (replacing == null) {
-			source.sendSuccess(() -> Component.literal("Labeled build ").append(VcsMessages.name(build.name())).append(" " + tagged.versionLabel(version)), false);
+			VcsMessages.success(source, () -> Component.literal("Labeled build ").append(VcsMessages.name(build.name())).append(" " + tagged.versionLabel(version)));
 		} else {
-			source.sendSuccess(() -> Component.literal("Changed label " + replacing + " of build ").append(VcsMessages.name(build.name())).append(" to " + tagged.versionLabel(version)), false);
+			VcsMessages.success(source, () -> Component.literal("Changed label " + replacing + " of build ").append(VcsMessages.name(build.name())).append(" to " + tagged.versionLabel(version)));
 		}
 		return 1;
 	}
@@ -110,7 +110,7 @@ public final class VcsCommandTag {
 		Build build = found.get();
 		Optional<Integer> tagged = build.taggedVersion(tag);
 		if (tagged.isEmpty()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + tag));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(build.name())).append(" has no label " + tag));
 			return 0;
 		}
 		int version = tagged.get();
@@ -120,13 +120,13 @@ public final class VcsCommandTag {
 			BuildStorage.update(untagged);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to remove tag '{}' from '{}' v{} for {}", tag, build.name(), version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to remove label: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to remove label: " + e.getMessage()));
 			return 0;
 		}
 		MCVCS.LOGGER.info("{} removed tag '{}' from build '{}' v{}", player.getGameProfile().name(), tag, build.name(), version);
 		BuildSync.broadcast(source.getServer());
 
-		source.sendSuccess(() -> Component.literal("Removed label " + tag + " from build ").append(VcsMessages.name(build.name())).append(" " + untagged.versionLabel(version)), false);
+		VcsMessages.success(source, () -> Component.literal("Removed label " + tag + " from build ").append(VcsMessages.name(build.name())).append(" " + untagged.versionLabel(version)));
 		return 1;
 	}
 
@@ -135,13 +135,13 @@ public final class VcsCommandTag {
 		if (buildName != null) {
 			Optional<Build> named = BuildRegistry.find(source.getServer(), buildName);
 			if (named.isEmpty()) {
-				source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+				VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
 			}
 			return named;
 		}
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return Optional.empty();
 		}
 		return Optional.of(selected.get().build());
