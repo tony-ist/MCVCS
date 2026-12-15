@@ -30,14 +30,16 @@ import tony.mcvcs.client.browser.CreateBuildScreen;
 import tony.mcvcs.client.selection.PendingClickHighlight;
 
 /**
- * The overlay's Create asks for a name, refusing a bad one, and starts {@code /vcs create}, with {@code -b} if ticked
- * to; while it waits for a hit, the overlay's top left corner shows Cancel new build. The window keeps the name and the
+ * The overlay's Create asks for a name, refusing a bad or taken one, and starts {@code /vcs create} with dashes for the
+ * name's spaces, and with {@code -b} if ticked to; while it waits for a hit, the overlay's top left corner shows Cancel new build. The window keeps the name and the
  * box until the build is created.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsBrowserCreateGameTest extends VcsGameTest {
 	/** Named in the create window, then made directly, since no block is hit. */
 	private static final String NEW = "gametest-browser-new";
+	/** What is typed into the create window to get {@link #NEW}. */
+	private static final String NEW_TYPED = "gametest browser new";
 	/** In the way of {@link #NEW}, so creating it there fails. */
 	private static final String SHED = "gametest-browser-shed";
 
@@ -56,8 +58,24 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen screen) || screen.canCreate())) {
 				throw new AssertionError("Expected the create window to stay open with Create greyed out for a name starting with a digit");
 			}
+			// With dashes for its spaces, the name is that of the hall but for case, so it is refused.
 			setField(context, "");
-			context.getInput().typeChars(NEW);
+			context.getInput().typeChars("Gametest browser HALL");
+			context.waitTicks(2);
+			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen screen) || screen.canCreate())) {
+				throw new AssertionError("Expected Create greyed out for a name that becomes " + HALL);
+			}
+			clickWidget(context, CreateBuildScreen.CREATE);
+			context.waitTicks(20);
+			context.takeScreenshot("mcvcs-builds-overlay-create-taken");
+			context.runOnClient(client -> client.screen.setFocused(field(client)));
+			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
+			context.waitTicks(2);
+			if (context.computeOnClient(client -> !(client.screen instanceof CreateBuildScreen))) {
+				throw new AssertionError("Expected Enter not to create a build whose name is taken");
+			}
+			setField(context, "");
+			context.getInput().typeChars(NEW_TYPED);
 			screenshot(context, "mcvcs-builds-overlay-create");
 			// Unticked, it waits for one hit block.
 			clickWidget(context, CreateBuildScreen.CREATE);
@@ -85,7 +103,7 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 
 			// Not created yet, so the window opens with the name kept; ticked, it waits for two corners instead.
 			openCreate(context);
-			assertDraft(context, NEW, false);
+			assertDraft(context, NEW_TYPED, false);
 			clickWidget(context, CreateBuildScreen.BOX);
 			clickWidget(context, CreateBuildScreen.CREATE);
 			context.waitFor(client -> client.screen == null);
@@ -102,7 +120,7 @@ public class VcsBrowserCreateGameTest extends VcsGameTest {
 			create(context, singleplayer, SHED, shedMin, shedMax);
 			create(context, singleplayer, NEW, shedMin, shedMax);
 			openCreate(context);
-			assertDraft(context, NEW, true);
+			assertDraft(context, NEW_TYPED, true);
 			screenshot(context, "mcvcs-builds-overlay-create-kept");
 			context.getInput().pressKey(GLFW.GLFW_KEY_ESCAPE);
 			context.waitForScreen(BuildBrowserScreen.class);

@@ -1,6 +1,7 @@
 package tony.mcvcs.gametest;
 
 import static tony.mcvcs.gametest.BrowserTestSupport.HALL;
+import static tony.mcvcs.gametest.BrowserTestSupport.TOWER;
 import static tony.mcvcs.gametest.BrowserTestSupport.clickCentre;
 import static tony.mcvcs.gametest.BrowserTestSupport.clickMenuItem;
 import static tony.mcvcs.gametest.BrowserTestSupport.field;
@@ -10,6 +11,7 @@ import static tony.mcvcs.gametest.BrowserTestSupport.open;
 import static tony.mcvcs.gametest.BrowserTestSupport.screenshot;
 import static tony.mcvcs.gametest.BrowserTestSupport.setField;
 import static tony.mcvcs.gametest.BrowserTestSupport.summary;
+import static tony.mcvcs.gametest.BrowserTestSupport.tower;
 
 import java.nio.file.Files;
 
@@ -23,16 +25,20 @@ import tony.mcvcs.client.browser.BuildBrowserScreen;
 import tony.mcvcs.client.browser.RenameBuildScreen;
 
 /**
- * The Rename item of a cell's menu opens with the build's name and Save greyed out until it is a new, valid one; B
- * typed into the field is just a letter; Cancel keeps the old name and Enter saves the new one.
+ * The Rename item of a cell's menu opens with the build's name and Save greyed out until it is a new, valid one no other
+ * build has; B typed into the field is just a letter; Cancel keeps the old name and Enter saves the new one, with dashes
+ * for its spaces.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsBrowserRenameGameTest extends VcsGameTest {
 	private static final String RENAMED = "gametest-browser-palace";
+	/** What is typed into the rename window to get {@link #RENAMED}. */
+	private static final String RENAMED_TYPED = "gametest browser palace";
 
 	@Override
 	protected void run(ClientGameTestContext context) {
 		inWorld(context, singleplayer -> {
+			tower(context, singleplayer, 1);
 			hall(context, singleplayer);
 			open(context);
 
@@ -45,8 +51,19 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 			}
 			setField(context, "1" + RENAMED);
 			assertField(context, "1" + RENAMED, false);
-			setField(context, RENAMED);
-			assertField(context, RENAMED, true);
+			// With dashes for the spaces, these are the hall's own name, the same in another case, and the tower's but for case.
+			setField(context, "gametest browser hall");
+			assertField(context, "gametest browser hall", false);
+			setField(context, "Gametest browser hall");
+			assertField(context, "Gametest browser hall", true);
+			setField(context, "Gametest browser TOWER");
+			assertField(context, "Gametest browser TOWER", false);
+			clickWidget(context, RenameBuildScreen.SAVE);
+			context.waitTicks(20);
+			context.takeScreenshot("mcvcs-builds-overlay-rename-taken");
+			assertField(context, "Gametest browser TOWER", false);
+			setField(context, RENAMED_TYPED);
+			assertField(context, RENAMED_TYPED, true);
 			screenshot(context, "mcvcs-builds-overlay-rename");
 
 			// Cancel keeps the old name.
@@ -59,7 +76,7 @@ public class VcsBrowserRenameGameTest extends VcsGameTest {
 
 			// Enter saves, and the overlay comes back listing the build under its new name.
 			openRename(context);
-			setField(context, RENAMED);
+			setField(context, RENAMED_TYPED);
 			context.getInput().pressKey(GLFW.GLFW_KEY_ENTER);
 			context.waitForScreen(BuildBrowserScreen.class);
 			context.waitFor(client -> BuildBrowser.listState() == BuildBrowser.ListState.LOADED && summary(HALL) == null && summary(RENAMED) != null);

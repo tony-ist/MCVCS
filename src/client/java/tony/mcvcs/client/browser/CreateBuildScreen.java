@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.client.OverlayCommandSender;
-import tony.mcvcs.build.Build;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.command.VcsCommandCreate;
 
@@ -23,16 +22,15 @@ import tony.mcvcs.command.VcsCommandCreate;
  * Starts a new build, for the {@code Create} button of the builds overlay: a window over the overlay asking for the
  * build's name, with a checkbox, unticked to begin with, to punch two corners of a box instead of one block of the
  * build. {@code Create}, or Enter in the name field, closes the overlay and runs {@code /vcs create} for the name, with
- * {@code -b} if the box is ticked, as if typed, so the player can go punch. It can only be pressed once the name is one
- * a new build may have. The name and checkbox are kept for next time until the build is created. {@code Cancel}, Escape or a click outside the window goes back to the overlay; the overlay's
- * key closes both.
+ * {@code -b} if the box is ticked, as if typed, so the player can go punch. Spaces in the name become dashes then, see
+ * {@link TypedBuildName}. It can only be pressed once the name that makes is one a new build may have and no other build
+ * has. The name and checkbox are kept for next time, as typed, until the build is created. {@code Cancel}, Escape or a
+ * click outside the window goes back to the overlay; the overlay's key closes both.
  */
 public final class CreateBuildScreen extends Screen {
 	/** Labels of the window's buttons and checkbox. */
 	public static final String CREATE = "Create";
 	public static final String CANCEL = "Cancel";
-	/** Why a name cannot be given to a build, shown when it is refused. */
-	static final String NAME_RULE = "Start with a letter, and use only letters, digits, and _ + - .";
 	public static final String BOX = "Select by corners";
 
 	private static final int WIDTH = 240;
@@ -73,6 +71,11 @@ public final class CreateBuildScreen extends Screen {
 				box = false;
 			}
 		});
+	}
+
+	/** Why no build can be created with the name typed, or null if one can. */
+	private static @Nullable String refusal() {
+		return TypedBuildName.refusal(name, null);
 	}
 
 	private static boolean hasPlacement(String build) {
@@ -121,9 +124,18 @@ public final class CreateBuildScreen extends Screen {
 		if (create == null) {
 			return;
 		}
-		create.active = Build.isValidNewName(name);
-		create.setTooltip(create.active || name.isEmpty() ? null : Tooltip.create(Component.literal(
-			NAME_RULE)));
+		String refusal = refusal();
+		create.active = refusal == null;
+		create.setTooltip(refusal == null || name.isEmpty() ? null : Tooltip.create(Component.literal(refusal)));
+	}
+
+	/** The list of builds may arrive while the window is open, and with it a build that has the name typed. */
+	@Override
+	public void tick() {
+		super.tick();
+		if (create != null && create.active != (refusal() == null)) {
+			updateCreate();
+		}
 	}
 
 	@Override
@@ -154,15 +166,16 @@ public final class CreateBuildScreen extends Screen {
 	 * the name.
 	 */
 	private void create() {
-		if (!Build.isValidNewName(name) || minecraft == null) {
+		if (refusal() != null || minecraft == null) {
 			return;
 		}
+		String build = TypedBuildName.toBuildName(name);
 		LocalPlayer player = minecraft.player;
 		minecraft.setScreen(null);
 		if (player != null) {
 			// A build of that name already placed would clear the draft on the next sync whether or not this one is created.
-			submitted = hasPlacement(name) ? null : name;
-			OverlayCommandSender.run("vcs create " + name + (box ? " " + VcsCommandCreate.BOX : ""));
+			submitted = hasPlacement(build) ? null : build;
+			OverlayCommandSender.run("vcs create " + build + (box ? " " + VcsCommandCreate.BOX : ""));
 		}
 	}
 
