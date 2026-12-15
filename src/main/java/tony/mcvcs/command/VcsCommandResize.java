@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -22,6 +23,7 @@ import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.network.ChatButtons;
+import tony.mcvcs.network.OverlayCommands;
 import tony.mcvcs.network.ResizeBeginPayload;
 import tony.mcvcs.network.ResizeClearPayload;
 import tony.mcvcs.network.ResizeMovePayload;
@@ -90,9 +92,16 @@ public final class VcsCommandResize {
 		BuildBox box = placement.box();
 		PENDING.put(player.getUUID(), new Pending(placement.build().name(), placement.name(), box, box));
 		ServerPlayNetworking.send(player, new ResizeBeginPayload(placement.label(), placement.dimension(), box));
-		VcsMessages.success(source, () -> Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" (" + VcsMessages.size(box) + ")")
-			.append("; hold Left Alt and scroll to move the side you are looking at, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmResize"))
-			.append(" to save, or ").append(ChatButtons.command("/vcs cancelResize")).append(" to stop"));
+		VcsMessages.success(source, () -> {
+			MutableComponent message = Component.literal("Resizing ").append(VcsMessages.placement(placement)).append(" (" + VcsMessages.size(box) + ")")
+				.append("; hold ").append(VcsMessages.key("place_scroll")).append(" and scroll to move the side you are looking at, then press ")
+				.append(VcsMessages.key("place_confirm"));
+			if (OverlayCommands.fromOverlay(source)) {
+				return message.append(" to save. To stop, ").append(VcsMessages.clickInOverlay("Cancel resizing"));
+			}
+			return message.append(" or run ").append(ChatButtons.command("/vcs confirmResize"))
+				.append(" to save, or ").append(ChatButtons.command("/vcs cancelResize")).append(" to stop");
+		});
 		return 1;
 	}
 
@@ -131,8 +140,11 @@ public final class VcsCommandResize {
 		BuildBox box = placement.box();
 		BuildBox resized = pending.box();
 		if (resized.equals(box)) {
-			VcsMessages.failure(source, Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" is unchanged; move a side first, or run ")
-				.append(ChatButtons.command("/vcs cancelResize")));
+			VcsMessages.failure(source, Component.literal("The box of ").append(VcsMessages.placement(placement)).append(" is unchanged; hold ")
+				.append(VcsMessages.key("place_scroll")).append(" and scroll to move a side first, or ")
+				.append(OverlayCommands.fromOverlay(source) ? VcsMessages.clickInOverlay("Cancel resizing")
+					: Component.literal("run ").append(ChatButtons.command("/vcs cancelResize")))
+				.append(" to stop"));
 			return 0;
 		}
 		if (resized.volume() > BoxExpansion.MAX_VOLUME) {

@@ -47,6 +47,19 @@ final class VcsMessages {
 		return name(placement.label());
 	}
 
+	/**
+	 * The mod's key {@code key.mcvcs.<name>} in green, named by the player's own client, so it follows however they
+	 * bound it. Only for replies to players with the mod: a client without it does not know the key.
+	 */
+	static MutableComponent key(String name) {
+		return Component.keybind("key.mcvcs." + name).withStyle(ChatFormatting.GREEN);
+	}
+
+	/** E.g. {@code press B and click Hide changes}, for replies to the overlay: the key that opens it and {@code button} in it. */
+	static MutableComponent clickInOverlay(String button) {
+		return Component.literal("press ").append(key("open_builds")).append(" and click " + button);
+	}
+
 	/** What a command that needs a selected placement says when there is none. */
 	static MutableComponent noPlacementSelected() {
 		return Component.literal("Nothing selected; run ").append(ChatButtons.command("/vcs select"))

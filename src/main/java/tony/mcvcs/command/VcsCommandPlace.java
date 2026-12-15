@@ -33,6 +33,7 @@ import tony.mcvcs.build.Placement;
 import tony.mcvcs.build.Schematic;
 import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.ChatButtons;
+import tony.mcvcs.network.OverlayCommands;
 import tony.mcvcs.network.PlacePreviewMovePayload;
 import tony.mcvcs.network.PlacePreviewTurnPayload;
 import tony.mcvcs.network.PreviewSender;
@@ -159,9 +160,19 @@ public final class VcsCommandPlace {
 
 		VcsMessages.success(source, () -> Component.literal("Showing ").append(VcsMessages.name(buildName))
 			.append(" " + build.versionLabel(pasted) + " to paste (" + VcsMessages.size(box) + ")")
-			.append("; hold Left Alt and scroll to move it, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmPlace"))
-			.append(" to paste it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"));
+			.append(howToPlace(source, "paste")));
 		return 1;
+	}
+
+	/** How to move the copy just shown, then {@code verb} or drop it: with keys and buttons for the overlay, with commands if typed. */
+	private static MutableComponent howToPlace(CommandSourceStack source, String verb) {
+		MutableComponent move = Component.literal("; hold ").append(VcsMessages.key("place_scroll")).append(" and scroll to move it, then press ")
+			.append(VcsMessages.key("place_confirm"));
+		if (OverlayCommands.fromOverlay(source)) {
+			return move.append(" to " + verb + " it. To drop it, ").append(VcsMessages.clickInOverlay("Cancel placing"));
+		}
+		return move.append(" or run ").append(ChatButtons.command("/vcs confirmPlace")).append(" to " + verb + " it, or ")
+			.append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it");
 	}
 
 	/**
@@ -212,8 +223,7 @@ public final class VcsCommandPlace {
 
 		VcsMessages.success(source, () -> Component.literal("Showing ").append(VcsMessages.name(buildName + Build.LABEL_SEPARATOR + name))
 			.append(" " + build.versionLabel(placed) + " (" + VcsMessages.size(box) + ", " + box.volume() + " blocks)")
-			.append("; hold Left Alt and scroll to move it, then press Numpad 5 or run ").append(ChatButtons.command("/vcs confirmPlace"))
-			.append(" to place it, or ").append(ChatButtons.command("/vcs cancelPlace")).append(" to drop it"));
+			.append(howToPlace(source, "place")));
 		return 1;
 	}
 

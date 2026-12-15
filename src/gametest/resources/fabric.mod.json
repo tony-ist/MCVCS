@@ -41,6 +41,7 @@
 			"tony.mcvcs.gametest.VcsBuildsCommandGameTest",
 			"tony.mcvcs.gametest.VcsDeselectCommandGameTest",
 			"tony.mcvcs.gametest.VcsOverlayCommandGameTest",
+			"tony.mcvcs.gametest.VcsOverlayWordingGameTest",
 			"tony.mcvcs.gametest.VcsDeleteCommandGameTest",
 			"tony.mcvcs.gametest.VcsDeletePermissionGameTest",
 			"tony.mcvcs.gametest.VcsRenameCommandGameTest",

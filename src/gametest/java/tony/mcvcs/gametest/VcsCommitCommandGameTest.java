@@ -112,7 +112,7 @@ public class VcsCommitCommandGameTest extends VcsGameTest {
 			assertSize(v3, new Vec3i(3, 2, 2));
 			assertBlock(v3, opposite, Blocks.DIAMOND_BLOCK);
 			assertBlock(v3, min, Blocks.DIAMOND_BLOCK);
-			assertMessages(warned, List.of("Saved " + BUILD_NAME + "/" + Build.MAIN + " as v3", VcsCommandCommit.notEnclosedWarning().getString()));
+			assertMessages(warned, List.of("Saved " + BUILD_NAME + "/" + Build.MAIN + " as v3", VcsCommandCommit.notEnclosedWarning(false).getString()));
 			if (!TextColor.fromLegacyFormat(ChatFormatting.YELLOW).equals(warned.get(1).getStyle().getColor())) {
 				throw new AssertionError("Expected the warning to be yellow but its style is " + warned.get(1).getStyle());
 			}

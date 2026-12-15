@@ -22,6 +22,7 @@ import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.build.BuildStorage;
 import tony.mcvcs.diff.BuildDiff;
 import tony.mcvcs.network.ChatButtons;
+import tony.mcvcs.network.OverlayCommands;
 
 /**
  * {@code /vcs save [tagname]}: saves what is inside the selected placement's box as the build's next version, tagged
@@ -41,12 +42,19 @@ public final class VcsCommandCommit {
 	private VcsCommandCommit() {
 	}
 
-	/** What the command says, in yellow, after saving a copy that has blocks touching its box. */
-	public static MutableComponent notEnclosedWarning() {
-		return Component.literal("Warning: blocks touching the build's box were not saved; run ")
-			.append(ChatButtons.command("/vcs fit"))
-			.append(" to grow the box over them")
-			.withStyle(ChatFormatting.YELLOW);
+	/**
+	 * What the command says, in yellow, after saving a copy that has blocks touching its box.
+	 *
+	 * @param overlay whether the player saved from the overlay, which is pointed to instead of the command
+	 */
+	public static MutableComponent notEnclosedWarning(boolean overlay) {
+		MutableComponent warning = Component.literal("Warning: blocks touching the build's box were not saved; ");
+		if (overlay) {
+			warning.append(VcsMessages.clickInOverlay("Save")).append(", then tick Fit bounding box to save them too");
+		} else {
+			warning.append("run ").append(ChatButtons.command("/vcs fit")).append(" to grow the box over them");
+		}
+		return warning.withStyle(ChatFormatting.YELLOW);
 	}
 
 	/** @param tag what to tag the new version with, see {@link VcsCommandTag}, or {@code null} for no tag */
@@ -100,7 +108,7 @@ public final class VcsCommandCommit {
 
 			VcsMessages.success(source, () -> Component.literal("Saved ").append(VcsMessages.placement(placement)).append(" as " + committed.versionLabel(version) + " (" + box.volume() + " blocks)"));
 			if (!enclosed) {
-				VcsMessages.success(source, VcsCommandCommit::notEnclosedWarning);
+				VcsMessages.success(source, () -> notEnclosedWarning(OverlayCommands.fromOverlay(source)));
 			}
 			return 1;
 		} catch (IOException e) {

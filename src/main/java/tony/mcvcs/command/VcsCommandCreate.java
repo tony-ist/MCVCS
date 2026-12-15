@@ -19,6 +19,7 @@ import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.build.Placement;
 import tony.mcvcs.network.ChatButtons;
+import tony.mcvcs.network.OverlayCommands;
 
 /**
  * {@code /vcs create <buildname> [placementname] [-b]}: turns the block the player clicks next, and everything connected
@@ -164,7 +165,11 @@ public final class VcsCommandCreate {
 		Optional<Build> taken = BuildRegistry.findIgnoringCase(source.getServer(), buildName);
 		if (taken.isPresent()) {
 			Build existing = taken.get();
-			if (existing.placements().isEmpty()) {
+			if (OverlayCommands.fromOverlay(source)) {
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; ")
+					.append(VcsMessages.clickInOverlay(existing.placements().isEmpty() ? "Place on it to put it in this world" : "Select on it"))
+					.append(", or choose another name"));
+			} else if (existing.placements().isEmpty()) {
 				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; put it in this world with ").append(ChatButtons.command("/vcs place " + existing.name())).append(", or choose another name"));
 			} else {
 				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; select it with ").append(ChatButtons.command("/vcs select " + existing.name())).append(", or choose another name"));

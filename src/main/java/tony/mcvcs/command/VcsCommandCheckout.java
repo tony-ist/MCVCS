@@ -26,6 +26,7 @@ import tony.mcvcs.diff.BuildDiff;
 import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.DiffSender;
+import tony.mcvcs.network.OverlayCommands;
 import tony.mcvcs.network.PreviewSender;
 
 /**
@@ -85,7 +86,9 @@ public final class VcsCommandCheckout {
 		if (overlapping.isPresent()) {
 			VcsMessages.failure(source, Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
 				.append(" to " + VcsMessages.size(to) + ", overlapping ").append(VcsMessages.placement(overlapping.get()))
-				.append(VcsMessages.NO_OVERLAP + ", so move one of them first"));
+				.append(VcsMessages.NO_OVERLAP + ". Select ").append(VcsMessages.placement(overlapping.get()))
+				.append(OverlayCommands.fromOverlay(source) ? Component.literal(", then use Resize or Unplace under More options")
+					: Component.literal(", then run ").append(ChatButtons.command("/vcs resize")).append(" or ").append(ChatButtons.command("/vcs unplace"))));
 			return 0;
 		}
 
@@ -109,7 +112,8 @@ public final class VcsCommandCheckout {
 			if (inTheWay > 0 && !force) {
 				VcsMessages.failure(source, Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
 					.append(" from " + VcsMessages.size(from) + " to " + VcsMessages.size(to) + ", overwriting " + inTheWay
-						+ (inTheWay == 1 ? " block" : " blocks") + " in the way; clear them or add " + VcsCommand.FORCE + " to overwrite them"));
+						+ (inTheWay == 1 ? " block" : " blocks") + " in the way; clear them or "
+						+ (OverlayCommands.fromOverlay(source) ? "tick Discard unsaved changes when you load" : "add " + VcsCommand.FORCE) + " to overwrite them"));
 				return 0;
 			}
 			schematic = BuildStorage.readSchematic(build.name(), checkedOut);
@@ -164,11 +168,7 @@ public final class VcsCommandCheckout {
 				// Only a forced checkout gets here; those blocks are gone for good.
 				message.append(", overwriting " + (uncommitted + inTheWay) + " " + (uncommitted + inTheWay == 1 ? "block" : "blocks"));
 			}
-			if (checkedOut == build.version()) {
-				return message;
-			}
-			return message.append("; the latest is v" + build.version() + ", run ")
-				.append(ChatButtons.command("/vcs load latest")).append(" to go back to it");
+			return message;
 		});
 		return 1;
 	}

@@ -25,6 +25,7 @@ import tony.mcvcs.diff.ChangeKind;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.DiffSender;
 import tony.mcvcs.network.LiveDiffSender;
+import tony.mcvcs.network.OverlayCommands;
 
 /**
  * {@code /vcs changes [version | tag]}: compares the blocks currently inside the selected placement's box with that version,
@@ -97,7 +98,7 @@ public final class VcsCommandDiff {
 			// Nothing to highlight yet, but whatever is built from now on shows up as it happens.
 			DiffSender.send(player, placement, against, from, diff);
 			VcsMessages.success(source, () -> Component.empty().append(VcsMessages.placement(placement)).append(" has no changes since v" + against
-				+ "; new changes will be highlighted as you build. Run ").append(ChatButtons.command("/vcs changes off")).append(" to stop"));
+				+ "; new changes will be highlighted as you build. To stop, ").append(howToHide(source)));
 			return 0;
 		}
 		if (diff.isEmpty()) {
@@ -115,10 +116,16 @@ public final class VcsCommandDiff {
 		VcsMessages.success(source, () -> {
 			MutableComponent summary = diffSummary(placement, against, diff);
 			return highlight
-				? summary.append("; run ").append(ChatButtons.command("/vcs changes off")).append(" to hide them")
+				? summary.append(". To hide them, ").append(howToHide(source))
 				: summary.append("; install MCVCS on your client to see them highlighted");
 		});
 		return diff.size();
+	}
+
+	/** How to take the highlight off: the overlay's button, or the command if this one was typed. */
+	private static MutableComponent howToHide(CommandSourceStack source) {
+		return OverlayCommands.fromOverlay(source) ? VcsMessages.clickInOverlay("Hide changes")
+			: Component.literal("run ").append(ChatButtons.command("/vcs changes off"));
 	}
 
 	/** E.g. {@code tower/main has 5 changed blocks since v2 (2 added, 1 removed, 2 changed)}. */
