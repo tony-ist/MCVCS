@@ -71,8 +71,8 @@ public final class VcsCommandFit {
 		BuildBox box = placement.box();
 		BoxExpansion expansion = BoxExpansion.of(box, level);
 		if (!expansion.enclosed()) {
-			VcsMessages.failure(source, Component.empty().append(VcsMessages.placement(placement)).append(" touches blocks outside its box, but taking them in would grow it past the limit of "
-				+ BoxExpansion.MAX_VOLUME + " blocks; nothing was changed"));
+			VcsMessages.failure(source, Component.literal("Nothing was changed. Saving ").append(VcsMessages.placement(placement)).append(" would grow its box past the limit of "
+				+ BoxExpansion.MAX_VOLUME + " blocks. Is it floating in the air?"));
 			return 0;
 		}
 		// The grown box is enclosed by air, so trimming the air off its sides leaves one that is enclosed as well.
