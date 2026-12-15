@@ -36,6 +36,7 @@ import net.minecraft.world.level.storage.LevelResource;
  * schematics.
  *
  * @param name              build name as given to {@code /vcs create}
+ * @param author            who created the build; empty for one created before authors were recorded
  * @param world             the world this copy of the build is read for, see {@link #worldOf}; not stored
  * @param version           last saved version, starting at 1 for the schematic {@code /vcs create} writes
  * @param versions          the extent of every version from 1 to {@link #version}, in build space
@@ -44,7 +45,7 @@ import net.minecraft.world.level.storage.LevelResource;
  * @param tags              the version each tag names, by tag, e.g. {@code 2.0.0 -> 2}; a version may have any number of
  *                          tags but a tag names only one version, see {@link #TAG}
  */
-public record Build(String name, String world, int version, Map<Integer, BuildBox> versions, Map<String, Map<String, Placement>> placementsByWorld, Map<String, Integer> tags) {
+public record Build(String name, Optional<BuildAuthor> author, String world, int version, Map<Integer, BuildBox> versions, Map<String, Map<String, Placement>> placementsByWorld, Map<String, Integer> tags) {
 	/**
 	 * What a build or placement name may look like. The build name becomes the build's folder on disk, so this is
 	 * the set of characters a command word may contain minus anything that could name another folder: no {@code .}
@@ -81,12 +82,14 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 	public static Codec<Build> codec(String world) {
 		return RecordCodecBuilder.create(instance -> instance.group(
 			Codec.STRING.fieldOf("name").forGetter(Build::name),
+			// Optional so that build.json written before authors were recorded still loads.
+			BuildAuthor.CODEC.optionalFieldOf("author").forGetter(Build::author),
 			ExtraCodecs.POSITIVE_INT.fieldOf("version").forGetter(Build::version),
 			Codec.unboundedMap(VERSION_KEY, BuildBox.CODEC).fieldOf("versions").forGetter(Build::versions),
 			Codec.unboundedMap(Codec.STRING, Codec.unboundedMap(Codec.STRING, Placement.CODEC)).fieldOf("placements").forGetter(Build::placementsByWorld),
 			// Optional so that build.json written before tags existed still loads.
 			Codec.unboundedMap(Codec.STRING, ExtraCodecs.POSITIVE_INT).optionalFieldOf("tags", Map.of()).forGetter(Build::tags)
-		).apply(instance, (name, version, versions, placements, tags) -> new Build(name, world, version, versions, placements, tags)));
+		).apply(instance, (name, author, version, versions, placements, tags) -> new Build(name, author, world, version, versions, placements, tags)));
 	}
 
 	public Build {
@@ -132,8 +135,8 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 	}
 
 	/** A build with no tags yet and placements in {@code world} alone, as {@code /vcs create} makes one. */
-	public Build(String name, String world, int version, Map<Integer, BuildBox> versions, Map<String, Placement> placements) {
-		this(name, world, version, versions, Map.of(world, placements), Map.of());
+	public Build(String name, BuildAuthor author, String world, int version, Map<Integer, BuildBox> versions, Map<String, Placement> placements) {
+		this(name, Optional.of(author), world, version, versions, Map.of(world, placements), Map.of());
 	}
 
 	/** An unmodifiable copy of {@code map} in the order of its keys, so the JSON written from it is stable. */
@@ -197,12 +200,12 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 	private Build withPlacements(Map<String, Placement> placements) {
 		Map<String, Map<String, Placement>> updated = new LinkedHashMap<>(placementsByWorld);
 		updated.put(world, placements);
-		return new Build(name, world, version, versions, updated, tags);
+		return new Build(name, author, world, version, versions, updated, tags);
 	}
 
 	/** The build called {@code name}, with everything else as it is, as {@code /vcs rename} leaves it. */
 	public Build withName(String name) {
-		return new Build(name, world, version, versions, placementsByWorld, tags);
+		return new Build(name, author, world, version, versions, placementsByWorld, tags);
 	}
 
 	/** The extent of {@code version} in build space, which every placement lays at its own origin. */
@@ -277,7 +280,7 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 	public Build withNextVersion(BuildBox extent) {
 		Map<Integer, BuildBox> updated = new TreeMap<>(versions);
 		updated.put(version + 1, extent);
-		return new Build(name, world, version + 1, updated, placementsByWorld, tags);
+		return new Build(name, author, world, version + 1, updated, placementsByWorld, tags);
 	}
 
 	/**
@@ -289,7 +292,7 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 		updatedVersions.remove(version);
 		Map<String, Integer> updatedTags = new LinkedHashMap<>(tags);
 		updatedTags.values().removeIf(tagged -> tagged == version);
-		return new Build(name, world, version - 1, updatedVersions, placementsByWorld, updatedTags);
+		return new Build(name, author, world, version - 1, updatedVersions, placementsByWorld, updatedTags);
 	}
 
 	/** The version {@code tag} names, if it names one. */
@@ -312,13 +315,13 @@ public record Build(String name, String world, int version, Map<Integer, BuildBo
 	public Build withTag(String tag, int version) {
 		Map<String, Integer> updated = new LinkedHashMap<>(tags);
 		updated.put(tag, version);
-		return new Build(name, world, this.version, versions, placementsByWorld, updated);
+		return new Build(name, author, world, this.version, versions, placementsByWorld, updated);
 	}
 
 	/** The build without {@code tag}; the version it named keeps its other tags. */
 	public Build withoutTag(String tag) {
 		Map<String, Integer> updated = new LinkedHashMap<>(tags);
 		updated.remove(tag);
-		return new Build(name, world, version, versions, placementsByWorld, updated);
+		return new Build(name, author, world, version, versions, placementsByWorld, updated);
 	}
 }

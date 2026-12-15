@@ -28,6 +28,7 @@
 			"tony.mcvcs.gametest.VcsUnplaceCommandGameTest",
 			"tony.mcvcs.gametest.VcsSelectHotkeyGameTest",
 			"tony.mcvcs.gametest.VcsBuildBrowserGameTest",
+			"tony.mcvcs.gametest.VcsBrowserGroupsGameTest",
 			"tony.mcvcs.gametest.VcsBrowserPlaceGameTest",
 			"tony.mcvcs.gametest.VcsBrowserSelectGameTest",
 			"tony.mcvcs.gametest.VcsBrowserCheckoutGameTest",

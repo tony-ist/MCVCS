@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxExpansion;
 import tony.mcvcs.build.Build;
+import tony.mcvcs.build.BuildAuthor;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
@@ -205,7 +206,7 @@ public final class VcsCommandCreate {
 	private static int create(CommandSourceStack source, ServerPlayer player, String buildName, String placementName, ServerLevel level, BuildBox box) {
 		// Build space starts at version 1's minimum corner, so the first placement's origin is where that corner sits.
 		BuildPlacement placement = new BuildPlacement(
-			new Build(buildName, Build.worldOf(source.getServer()), 1, Map.of(1, box.relativeTo(box.min())), Map.of()),
+			new Build(buildName, BuildAuthor.of(player), Build.worldOf(source.getServer()), 1, Map.of(1, box.relativeTo(box.min())), Map.of()),
 			placementName, new Placement(level.dimension(), box.min(), 1));
 		// Every block belongs to at most one placement, so a box that overlaps one in this dimension is refused.
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), placement.dimension(), box, null);

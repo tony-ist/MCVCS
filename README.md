@@ -125,7 +125,7 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 
 With the mod on your client, pressing `V` **selects** the build you are looking at, the same as running `/vcs select` for it. Pressing it on the build already selected **deselects** it.
 
-Pressing `B` opens the **builds screen**, and pressing it again closes it.
+Pressing `B` opens the **builds screen**, and pressing it again closes it. Builds you created are under **My builds**, all others under **Other**. Click a group's name to hide or show its builds.
 
 Holding left alt and scrolling **moves** the `/vcs place` preview around, or **moves** a side of the `/vcs resize` box. Pressing alt picks the direction the wheel works along, shown with arrows: through the side you look at, or, looking at none, the direction you look along most.
 
@@ -174,6 +174,7 @@ The file is read again every time you join a world or server, so an edit takes h
 - Bottom north-west corner of the version 1 of the build is its bounding box's `[0, 0, 0]` coordinate, that is stored in `build.json`.
 - Origin of the placement is coordinates of a point in the world which corresponds to `[0, 0, 0]` point of the build's version. For example, `main` placement with version 2 from example below will have origin `[100, 64, -30]` in the world. This origin will correspond to `[0, 0, 0]` point of version 2's bounding box.
 - After `/vcs load` or `/vcs save`, the placement's `head` points to that version, so commands like `/vcs changes` compare against it. Head is also used to warn you before loading that you have unsaved changes.
+- `author` in `build.json` is the player who created the build. Builds created before it was added have none.
 - In code and in `build.json`, a copy is called a placement, saving is a commit, loading is a checkout, and a label is a tag.
 
 Example folder structure:
@@ -193,6 +194,7 @@ Example `build.json`:
 ```json
 {
   "name": "tower",
+  "author": {"uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5", "name": "Notch"},
   "version": 2,
   "versions": {
     "1": {"min": [0, 0, 0], "max": [7, 12, 7]},
@@ -238,7 +240,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Better changes: maybe not calculate diffs on every overlay load
 - Better changes: ability to diff between versions on overlay
 - Ability to preview versions in the world with an overlay button
-- Categories for builds like folders. Maybe group by player too
+- Configurable categories for builds like folders. Now we only have My builds and Other
 - Sorting options for builds: name, modified, created
 - Integrate with discord uploader to upload mcvcs build via discord
 - Rename placement in overlay and command

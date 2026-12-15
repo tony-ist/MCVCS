@@ -185,7 +185,7 @@ public final class BuildBrowserSender {
 			return;
 		}
 		MinecraftServer server = player.level().getServer();
-		List<BuildSummary> builds = BuildRegistry.all(server).stream().map(BuildSummary::of).toList();
+		List<BuildSummary> builds = BuildRegistry.all(server).stream().map(build -> BuildSummary.of(build, player)).toList();
 		ServerPlayNetworking.send(player, new BuildListPayload(true, builds));
 	}
 

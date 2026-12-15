@@ -3,8 +3,10 @@ package tony.mcvcs.client.browser;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -55,7 +57,8 @@ import tony.mcvcs.network.VersionCheck;
 /**
  * The builds overlay: every build in the world in a grid, each cell showing the newest committed version of its build
  * turning slowly about its vertical axis, with the build's name, version and tags under it. The build of the selected
- * placement is outlined.
+ * placement is outlined. The builds are sorted into the groups of {@link BuildGroup}, each under a row with its name
+ * that folds and unfolds it when clicked; a group without builds is left out.
  * <p>
  * Hovering a cell swaps its preview for three buttons, each closing the overlay and running a command as if typed:
  * {@code Select} runs {@code /vcs select} for the build, {@code TP} runs {@code /vcs tp} to it, and {@code Place} runs
@@ -99,6 +102,8 @@ public final class BuildBrowserScreen extends Screen {
 	private static final int LOGO_GAP = 4;
 	/** Height of the text under each preview: the name, then the version and its tags. */
 	static final int LABEL = 24;
+	/** Height of the row with a group's name above its cells. */
+	private static final int GROUP_HEIGHT = 16;
 	/** Where the previews start turning from, in degrees: a corner towards the viewer, so two faces show. */
 	static final float START_YAW = 45.0f;
 
@@ -177,7 +182,12 @@ public final class BuildBrowserScreen extends Screen {
 	private static final int MENU_PADDING = 2;
 	private static final int MENU = 0xF0101018;
 
+	/** The groups the player has folded, kept until the game closes; every group starts unfolded. */
+	private static final Set<BuildGroup> FOLDED = EnumSet.noneOf(BuildGroup.class);
+
 	private double scroll;
+	/** The row above each group's cells, in the order of {@link BuildGroup}; hidden while the group has no builds or is scrolled away. */
+	private final List<GroupButton> groupButtons = Arrays.stream(BuildGroup.values()).map(GroupButton::new).toList();
 	/** The header's create button, in the top right corner. */
 	private @Nullable Button create;
 	/** The header's checkout button, pressable only while a placement is selected. */
@@ -320,6 +330,10 @@ public final class BuildBrowserScreen extends Screen {
 			addWidget(button);
 		}
 		addWidget(more);
+		for (GroupButton button : groupButtons) {
+			addWidget(button);
+		}
+		updateGroupButtons();
 		buttonsFor = null;
 		menuFor = null;
 		hideButtons();
@@ -660,6 +674,7 @@ public final class BuildBrowserScreen extends Screen {
 		updateDiff();
 		updateCancelButtons();
 		updateUnplace();
+		updateGroupButtons();
 		// Under the open header menu, nothing else lights up or shows its tooltip.
 		int behindX = headerMenuOpen ? -1 : mouseX;
 		int behindY = headerMenuOpen ? -1 : mouseY;
@@ -697,28 +712,29 @@ public final class BuildBrowserScreen extends Screen {
 	}
 
 	private void grid(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		List<BuildSummary> builds = BuildBrowser.builds();
 		Layout layout = layout();
 		ClientPlacement selected = ClientPlacements.selected();
 		float yaw = yaw();
 		@Nullable BuildSummary hovered = updateButtons(mouseX, mouseY);
 
 		graphics.enableScissor(0, HEADER, width, height - GAP);
-		for (int i = 0; i < builds.size(); i++) {
-			int x = layout.x(i);
-			int y = layout.y(i) - (int) scroll;
+		// Under an open menu neither the groups' rows nor the cell's buttons light up or show their tooltips.
+		int buttonMouseX = menuFor == null ? mouseX : -1;
+		int buttonMouseY = menuFor == null ? mouseY : -1;
+		for (GroupButton button : groupButtons) {
+			button.extractRenderState(graphics, buttonMouseX, buttonMouseY, partialTick);
+		}
+		for (Cell cell : layout.cells()) {
+			int y = cell.y() - (int) scroll;
 			if (y + layout.cellHeight() < HEADER || y > height - GAP) {
 				continue;
 			}
-			BuildSummary build = builds.get(i);
+			BuildSummary build = cell.build();
 			boolean isHovered = build == hovered;
 			boolean isSelected = selected != null && selected.build().equals(build.name());
-			cell(graphics, build, x, y, layout.cell(), isHovered, isSelected, yaw);
+			cell(graphics, build, cell.x(), y, layout.cell(), isHovered, isSelected, yaw);
 		}
 		if (hovered != null) {
-			// Under an open menu the cell's buttons neither light up nor show their tooltips.
-			int buttonMouseX = menuFor == null ? mouseX : -1;
-			int buttonMouseY = menuFor == null ? mouseY : -1;
 			for (Button button : buttons()) {
 				button.extractRenderState(graphics, buttonMouseX, buttonMouseY, partialTick);
 			}
@@ -929,6 +945,7 @@ public final class BuildBrowserScreen extends Screen {
 			return true;
 		}
 		// The buttons follow the mouse only when drawn, and the mouse may have moved since.
+		updateGroupButtons();
 		updateButtons(event.x(), event.y());
 		if (super.mouseClicked(event, doubleClick)) {
 			return true;
@@ -1005,6 +1022,31 @@ public final class BuildBrowserScreen extends Screen {
 		}
 		more.visible = false;
 		closeMenu();
+	}
+
+	/** Puts each group's row where it is laid out now, hiding those of groups without builds or scrolled out of sight. */
+	private void updateGroupButtons() {
+		Layout layout = layout();
+		boolean listed = BuildBrowser.listState() == BuildBrowser.ListState.LOADED;
+		for (GroupButton button : groupButtons) {
+			button.visible = false;
+		}
+		for (Section section : layout.sections()) {
+			GroupButton button = groupButtons.get(section.group().ordinal());
+			int y = section.y() - (int) scroll;
+			button.count = section.count();
+			button.setRectangle(layout.width(), GROUP_HEIGHT, layout.left(), y);
+			button.visible = listed && y + GROUP_HEIGHT > HEADER && y < height - GAP;
+		}
+	}
+
+	/** Folds {@code group}, hiding its cells, or unfolds it again. */
+	private void toggleGroup(BuildGroup group) {
+		if (!FOLDED.remove(group)) {
+			FOLDED.add(group);
+		}
+		scroll = Mth.clamp(scroll, 0.0, maxScroll());
+		updateGroupButtons();
 	}
 
 	/** Whether {@code (x, y)} is on one of the buttons, greyed out or not. */
@@ -1097,58 +1139,72 @@ public final class BuildBrowserScreen extends Screen {
 		if (BuildBrowser.listState() != BuildBrowser.ListState.LOADED || y < HEADER || y >= height - GAP) {
 			return null;
 		}
-		List<BuildSummary> builds = BuildBrowser.builds();
 		Layout layout = layout();
-		for (int i = 0; i < builds.size(); i++) {
-			int cellX = layout.x(i);
-			int cellY = layout.y(i) - (int) scroll;
-			if (x >= cellX && x < cellX + layout.cell() && y >= cellY && y < cellY + layout.cellHeight()) {
-				return builds.get(i);
+		for (Cell cell : layout.cells()) {
+			int cellY = cell.y() - (int) scroll;
+			if (x >= cell.x() && x < cell.x() + layout.cell() && y >= cellY && y < cellY + layout.cellHeight()) {
+				return cell.build();
 			}
 		}
 		return null;
 	}
 
 	private double maxScroll() {
-		Layout layout = layout();
-		int rows = (BuildBrowser.builds().size() + layout.columns() - 1) / layout.columns();
-		int content = rows * (layout.cellHeight() + GAP) + GAP;
-		return Math.max(0, content - (height - HEADER - GAP));
+		return Math.max(0, layout().bottom() - (height - GAP));
 	}
 
 	private Layout layout() {
 		int cell = ClientConfig.settings().cellSize();
 		int columns = Math.max(1, (width - GAP) / (cell + GAP));
 		int gridWidth = columns * cell + (columns - 1) * GAP;
-		return new Layout(cell, columns, (width - gridWidth) / 2);
+		int left = (width - gridWidth) / 2;
+		List<Section> sections = new ArrayList<>();
+		List<Cell> cells = new ArrayList<>();
+		int y = HEADER + GAP;
+		for (BuildGroup group : BuildGroup.values()) {
+			List<BuildSummary> builds = group.in(BuildBrowser.builds());
+			if (builds.isEmpty()) {
+				continue;
+			}
+			sections.add(new Section(group, builds.size(), y));
+			y += GROUP_HEIGHT + GAP;
+			if (FOLDED.contains(group)) {
+				continue;
+			}
+			int rowHeight = cell + LABEL + GAP;
+			for (int i = 0; i < builds.size(); i++) {
+				cells.add(new Cell(builds.get(i), left + (i % columns) * (cell + GAP), y + (i / columns) * rowHeight));
+			}
+			y += (builds.size() + columns - 1) / columns * rowHeight;
+		}
+		return new Layout(cell, left, gridWidth, sections, cells, y);
 	}
 
 	/**
-	 * Where the cells go: {@code columns} of them across, each {@code cell} pixels wide with its label under it, the
-	 * grid centred on the screen and starting {@code left} pixels in.
+	 * Where everything in the grid goes before scrolling: the groups' rows and the cells of the unfolded ones, each cell
+	 * {@code cell} pixels wide with its label under it. The grid is {@code width} pixels wide, starts {@code left} pixels
+	 * in, which centres it on the screen, and ends at {@code bottom}.
 	 */
-	private record Layout(int cell, int columns, int left) {
+	private record Layout(int cell, int left, int width, List<Section> sections, List<Cell> cells, int bottom) {
 		int cellHeight() {
 			return cell + LABEL;
 		}
-
-		int x(int index) {
-			return left + (index % columns) * (cell + GAP);
-		}
-
-		/** Top of the cell before scrolling. */
-		int y(int index) {
-			return HEADER + GAP + (index / columns) * (cellHeight() + GAP);
-		}
 	}
 
-	/** The cell of the build called {@code name} as it is laid out now, for tests to click; null if there is none. */
+	/** The row of {@code group}, which has {@code count} builds, with its top at {@code y} before scrolling. */
+	private record Section(BuildGroup group, int count, int y) {
+	}
+
+	/** The cell of {@code build}, with its top left corner at {@code (x, y)} before scrolling. */
+	private record Cell(BuildSummary build, int x, int y) {
+	}
+
+	/** The cell of the build called {@code name} as it is laid out now; null if there is none or its group is folded. */
 	public @Nullable ScreenRectangle cellOf(String name) {
-		List<BuildSummary> builds = BuildBrowser.builds();
 		Layout layout = layout();
-		for (int i = 0; i < builds.size(); i++) {
-			if (builds.get(i).name().equals(name)) {
-				return new ScreenRectangle(layout.x(i), layout.y(i) - (int) scroll, layout.cell(), layout.cellHeight());
+		for (Cell cell : layout.cells()) {
+			if (cell.build().name().equals(name)) {
+				return new ScreenRectangle(cell.x(), cell.y() - (int) scroll, layout.cell(), layout.cellHeight());
 			}
 		}
 		return null;
@@ -1169,6 +1225,54 @@ public final class BuildBrowserScreen extends Screen {
 			return null;
 		}
 		return headerMenuItems().stream().filter(item -> item.getMessage().getString().equals(label)).findFirst().orElse(null);
+	}
+
+	/** The row above a group's cells, as wide as the grid: an arrow pointing down while it is unfolded, its name and how many builds it has. */
+	private final class GroupButton extends Button {
+		private static final int PADDING = 4;
+		/** Length of the arrow's longest line, and how many lines it is made of, each two pixels shorter than the last. */
+		private static final int ARROW_SIZE = 7;
+		private static final int ARROW_LINES = 4;
+		/** Space the arrow takes, whichever way it points, so the name stays put. */
+		private static final int ARROW_ROOM = 12;
+
+		private final BuildGroup group;
+		private int count;
+
+		GroupButton(BuildGroup group) {
+			super(0, 0, 0, GROUP_HEIGHT, Component.literal(group.label()), button -> toggleGroup(group), DEFAULT_NARRATION);
+			this.group = group;
+		}
+
+		/** Only where it shows: the part scrolled under the header cannot be clicked. */
+		@Override
+		public boolean isMouseOver(double x, double y) {
+			return super.isMouseOver(x, y) && y >= HEADER && y < BuildBrowserScreen.this.height - GAP;
+		}
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+			// A click leaves the row focused, which only matters to a player going through the buttons with the keyboard.
+			boolean lit = isHovered() || isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard();
+			graphics.fill(getX(), getY(), getRight(), getBottom(), lit ? CELL_HOVERED : CELL);
+			int textY = getY() + (getHeight() - font.lineHeight) / 2 + 1;
+			int textX = getX() + PADDING;
+			arrow(graphics, textX, getY() + (getHeight() - ARROW_SIZE) / 2);
+			graphics.text(font, getMessage(), textX + ARROW_ROOM, textY, WHITE);
+			graphics.text(font, "(" + count + ")", textX + ARROW_ROOM + font.width(getMessage()) + font.width(" "), textY, GREY);
+		}
+
+		/** The arrow, centred in the square of {@link #ARROW_SIZE} at {@code (x, y)}; drawn, since the font's own differ in size. */
+		private void arrow(GuiGraphicsExtractor graphics, int x, int y) {
+			int inset = (ARROW_SIZE - ARROW_LINES + 1) / 2;
+			for (int i = 0; i < ARROW_LINES; i++) {
+				if (FOLDED.contains(group)) {
+					graphics.fill(x + inset + i, y + i, x + inset + i + 1, y + ARROW_SIZE - i, GREY);
+				} else {
+					graphics.fill(x + i, y + inset + i, x + ARROW_SIZE - i, y + inset + i + 1, GREY);
+				}
+			}
+		}
 	}
 
 	/** Three dots in a row, lighter behind them under the mouse, which open a cell's menu or the header's. */
