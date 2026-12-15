@@ -34,9 +34,9 @@ import tony.mcvcs.network.CommitPreviewPayload;
 
 /**
  * The builds overlay's Commit button, left of Checkout, opens a window previewing the selected placement as it would
- * be committed: with nothing changed it says so and greys out Commit and Show modified blocks; with a block added,
+ * be committed: with nothing changed it says so and greys out Show modified blocks, and Commit too once Fit bounding box, ticked at first, is unticked; with a block added,
  * one removed and one changed it counts each and marks them in the preview; Show modified blocks runs
- * {@code /vcs changes}; the overlay's Diff button, left of Commit, counts the changes and toggles their highlighting; Fit bounding box lets Commit be pressed with nothing changed; Commit with a tag typed and Fit bounding box ticked commits the placement as the next version with that tag.
+ * {@code /vcs changes}; the overlay's Diff button, left of Commit, counts the changes and toggles their highlighting; Commit with a tag typed and Fit bounding box left ticked commits the placement as the next version with that tag.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsCommitScreenGameTest extends VcsGameTest {
@@ -56,7 +56,7 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			create(context, singleplayer, NAME, min, max);
 			read(schematic(NAME, 1));
 
-			// Nothing changed: Commit and Show modified blocks are greyed out.
+			// Nothing changed: Show modified blocks is greyed out, but fitting the box, ticked at first, can still save.
 			openCommit(context);
 			waitForSummary(context);
 			context.runOnClient(client -> {
@@ -64,11 +64,15 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 				if (summary.total() != 0) {
 					throw new AssertionError("Expected nothing changed but got " + summary);
 				}
-				if (screen(client).widgetOf(CommitScreen.COMMIT).active || screen(client).widgetOf(CommitScreen.SHOW_MODIFIED).active) {
-					throw new AssertionError("Expected Commit and Show modified blocks greyed out with nothing changed");
+				if (!screen(client).widgetOf(CommitScreen.COMMIT).active || screen(client).widgetOf(CommitScreen.SHOW_MODIFIED).active) {
+					throw new AssertionError("Expected Commit pressable with Fit bounding box ticked at first, and Show modified blocks greyed out");
 				}
 			});
-			// Fitting the box can save even with nothing changed.
+			// Without fitting there is nothing to save.
+			clickWidget(context, CommitScreen.FIT);
+			if (context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
+				throw new AssertionError("Expected Commit greyed out with Fit bounding box unticked and nothing changed");
+			}
 			clickWidget(context, CommitScreen.FIT);
 			if (!context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
 				throw new AssertionError("Expected Commit pressable with Fit bounding box ticked");
@@ -150,12 +154,11 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			context.waitFor(client -> client.screen == null);
 			context.waitFor(client -> DiffManager.active() != null);
 
-			// The tag typed goes with the commit, also with Fit bounding box ticked; the box already fits, so it saves as is.
+			// The tag typed goes with the commit, also with Fit bounding box left ticked; the box already fits, so it saves as is.
 			openCommit(context);
 			waitForSummary(context);
 			clickWidget(context, "Label");
 			context.getInput().typeChars("2.0");
-			clickWidget(context, CommitScreen.FIT);
 			context.waitTicks(2);
 			if (!context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
 				throw new AssertionError("Expected Commit pressable with a new tag");

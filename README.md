@@ -104,7 +104,7 @@ In the builds screen, **Labels** in a build's menu adds, changes and removes lab
 ### Resizing
 
 - `/vcs fit [label]`\
-  Fits the selected build's box to the build inside it and saves it as a new version, with the label if given. Use it after you build past the box's edges or clear part of it. In the save window, tick **Fit bounding box** to do the same.
+  Fits the selected build's box to the build inside it and saves it as a new version, with the label if given. Use it after you build past the box's edges or clear part of it. The save window does the same unless you untick **Fit bounding box**.
 - `/vcs resize`\
   Resizes the selected build's box by hand. Hold `Left Alt` and scroll to move the side you look at, then press numpad `5` or run `/vcs confirmResize` to save it as a new version. The box turns red if it overlaps another copy. Needs the mod on your client.
 - `/vcs cancelResize`\
@@ -232,7 +232,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 ### Roadmap
 
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
-- New command /vcs move initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
+- Move command: new command `/vcs move` initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
 - Undo save
 - Stop spamming chat with useless messages
 - Integrate with discord uploader to upload mcvcs build via discord
@@ -241,8 +241,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Categories for builds like folders. Maybe group by player too
 - Sorting options for builds: name, modified, created
 - Rename placement in overlay and command
-- Ability to preview versions from overlay
-- Make "fit bounding box" checked by default
+- Ability to preview versions in the world with an overlay button
 
 ### Nice to have
 
