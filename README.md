@@ -245,7 +245,9 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Configurable categories for builds like folders. Now we only have My builds and Other
 - Sorting options for builds: name, modified, created
 - Integrate with discord uploader to upload mcvcs build via discord
-- Rename placement in overlay and command
+- Rename placement in overlay and command 
+- Open schematic folder for the build button on overlay
+- When sign is punched to create a new build, it clears sign contents. Check containers too.
 
 ### Nice to have
 
