@@ -8,6 +8,7 @@
 		"fabric-client-gametest": [
 			"tony.mcvcs.gametest.VcsCreateCommandGameTest",
 			"tony.mcvcs.gametest.VcsCreateOnClickGameTest",
+			"tony.mcvcs.gametest.VcsCreateOnSignGameTest",
 			"tony.mcvcs.gametest.VcsCreateBoxGameTest",
 			"tony.mcvcs.gametest.VcsCommitCommandGameTest",
 			"tony.mcvcs.gametest.VcsTagCommandGameTest",
@@ -25,6 +26,7 @@
 			"tony.mcvcs.gametest.VcsUndoCommandGameTest",
 			"tony.mcvcs.gametest.VcsPlacePreviewGameTest",
 			"tony.mcvcs.gametest.VcsPlaceTurnGameTest",
+			"tony.mcvcs.gametest.VcsPreviewSignGameTest",
 			"tony.mcvcs.gametest.VcsUnplaceCommandGameTest",
 			"tony.mcvcs.gametest.VcsSelectHotkeyGameTest",
 			"tony.mcvcs.gametest.VcsBuildBrowserGameTest",

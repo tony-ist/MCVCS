@@ -9,9 +9,11 @@ import java.util.concurrent.Executors;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.ClientPlacement;
@@ -27,6 +29,7 @@ import tony.mcvcs.network.PlacementStatusPayload;
 import tony.mcvcs.network.PlacementStatusRequestPayload;
 import tony.mcvcs.network.ThumbnailBeginPayload;
 import tony.mcvcs.network.ThumbnailBlocksPayload;
+import tony.mcvcs.network.ThumbnailDataPayload;
 import tony.mcvcs.network.ThumbnailFailedPayload;
 import tony.mcvcs.network.ThumbnailRequestPayload;
 
@@ -84,6 +87,12 @@ public final class BuildBrowser {
 			Thumbnail thumbnail = inFlight(payload.build(), payload.version());
 			if (thumbnail != null) {
 				thumbnail.begin(payload.extent(), payload.scale());
+			}
+		});
+		ClientPlayNetworking.registerGlobalReceiver(ThumbnailDataPayload.TYPE, (payload, context) -> {
+			Thumbnail thumbnail = inFlight(payload.build(), payload.version());
+			if (thumbnail != null) {
+				thumbnail.accept(payload.data());
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ThumbnailBlocksPayload.TYPE, (payload, context) -> blocks(payload));
@@ -312,6 +321,7 @@ public final class BuildBrowser {
 		int started = generation;
 		BuildBox grid = thumbnail.grid();
 		int scale = thumbnail.scale();
+		Int2ObjectMap<CompoundTag> data = thumbnail.takeData();
 		if (grid == null) {
 			thumbnail.fail(Thumbnail.FAILED, true);
 			return;
@@ -320,7 +330,7 @@ public final class BuildBrowser {
 		MESHER.execute(() -> {
 			ThumbnailMesher.Result result;
 			try {
-				result = ThumbnailMesher.mesh(grid, blocks, marks, context);
+				result = ThumbnailMesher.mesh(grid, blocks, data, marks, context);
 			} catch (ThumbnailMesher.TooDetailedException e) {
 				MCVCS.LOGGER.warn("Not previewing '{}' v{}: more than {} vertices", thumbnail.key().build(), thumbnail.key().version(), ThumbnailMesher.MAX_VERTICES);
 				client.execute(() -> thumbnail.fail(e.getMessage(), false));

@@ -1,10 +1,11 @@
 package tony.mcvcs.client.preview;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.Orientation;
@@ -31,10 +32,10 @@ import tony.mcvcs.build.Orientation;
  */
 public record PlacePreview(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean force, boolean paste,
 						   BoxSnapshot unturned, Orientation orientation) {
-	/** A copy as it first arrives, facing the way the build was saved. */
-	public PlacePreview(ClientPreview blocks, boolean force, boolean paste) {
+	/** A copy as it first arrives, facing the way the build was saved, with what can be seen of its block entities by box index. */
+	public PlacePreview(ClientPreview blocks, Int2ObjectMap<CompoundTag> data, boolean force, boolean paste) {
 		this(blocks.name(), blocks.version(), blocks.dimension(), blocks.box(), force, paste,
-			new BoxSnapshot(blocks.box().relativeTo(blocks.box().min()), blocks.blocks(), Int2ObjectMaps.emptyMap()), Orientation.NONE);
+			new BoxSnapshot(blocks.box().relativeTo(blocks.box().min()), blocks.blocks(), data), Orientation.NONE);
 	}
 
 	/** The same copy drawn with its minimum corner at {@code min} instead. */

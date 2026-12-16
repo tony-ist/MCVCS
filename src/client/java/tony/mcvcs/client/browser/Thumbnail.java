@@ -2,13 +2,17 @@ package tony.mcvcs.client.browser;
 
 import java.util.Arrays;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.PreviewGrid;
 import tony.mcvcs.network.ThumbnailBlocksPayload;
+import tony.mcvcs.network.VisibleData;
 
 /**
  * The preview of one version of one build, from the moment the overlay asks for it until it can be drawn. A version
@@ -44,6 +48,8 @@ public final class Thumbnail {
 	private int scale = 1;
 	/** The blocks received so far, filling {@link #grid}; null before the first and once meshed. */
 	private BlockState @Nullable [] blocks;
+	/** What can be seen of the block entities among the blocks, by the same index. */
+	private final Int2ObjectMap<CompoundTag> data = new Int2ObjectOpenHashMap<>();
 	private long received;
 	private @Nullable ThumbnailMesh mesh;
 
@@ -112,8 +118,23 @@ public final class Thumbnail {
 		grid = PreviewGrid.grid(extent, scale);
 		blocks = new BlockState[Math.toIntExact(grid.volume())];
 		Arrays.fill(blocks, Blocks.AIR.defaultBlockState());
+		data.clear();
 		received = 0;
 		state = State.DOWNLOADING;
+	}
+
+	/** Takes what can be seen of some of the block entities, which arrives before the blocks. */
+	void accept(VisibleData visible) {
+		if (state == State.DOWNLOADING) {
+			visible.into(data);
+		}
+	}
+
+	/** Hands over what can be seen of the block entities, by grid index, for the mesh made of the finished blocks. */
+	Int2ObjectMap<CompoundTag> takeData() {
+		Int2ObjectMap<CompoundTag> taken = new Int2ObjectOpenHashMap<>(data);
+		data.clear();
+		return taken;
 	}
 
 	/**

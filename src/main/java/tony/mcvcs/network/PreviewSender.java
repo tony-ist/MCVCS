@@ -34,6 +34,7 @@ public final class PreviewSender {
 	public static void register() {
 		PayloadTypeRegistry.clientboundPlay().register(PreviewBeginPayload.TYPE, PreviewBeginPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PreviewBlocksPayload.TYPE, PreviewBlocksPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PreviewDataPayload.TYPE, PreviewDataPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PreviewClearPayload.TYPE, PreviewClearPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlacePreviewBeginPayload.TYPE, PlacePreviewBeginPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(PlacePreviewClearPayload.TYPE, PlacePreviewClearPayload.STREAM_CODEC);
@@ -82,6 +83,9 @@ public final class PreviewSender {
 		boolean force, boolean paste) {
 		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, box, Orientation.NONE);
 		ServerPlayNetworking.send(player, new PlacePreviewBeginPayload(label, version, dimension, box, force, paste));
+		if (ServerPlayNetworking.canSend(player, PreviewDataPayload.TYPE)) {
+			VisibleData.slices(snapshot, player.registryAccess(), data -> ServerPlayNetworking.send(player, new PreviewDataPayload(data)));
+		}
 		stream(player, snapshot);
 	}
 

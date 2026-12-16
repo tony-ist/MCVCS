@@ -23,6 +23,7 @@ import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.resize.ClientResize;
 import tony.mcvcs.client.resize.ResizeRenderer;
 import tony.mcvcs.client.selection.PendingClickHighlight;
+import tony.mcvcs.client.selection.PendingClickPunch;
 import tony.mcvcs.client.selection.SelectHotkey;
 import tony.mcvcs.client.selection.SelectionBoxRenderer;
 
@@ -36,6 +37,7 @@ public class MCVCSClient implements ClientModInitializer {
 		SelectionBoxRenderer.register();
 		SelectHotkey.register();
 		PendingClickHighlight.register();
+		PendingClickPunch.register();
 		PlacePreviewKeys.register();
 		PlacePreviewStatus.register();
 		PlacePreviewRenderer.register();

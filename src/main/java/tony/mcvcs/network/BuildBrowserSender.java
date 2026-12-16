@@ -59,6 +59,7 @@ public final class BuildBrowserSender {
 		PayloadTypeRegistry.clientboundPlay().register(BuildListPayload.TYPE, BuildListPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailBeginPayload.TYPE, ThumbnailBeginPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailBlocksPayload.TYPE, ThumbnailBlocksPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ThumbnailDataPayload.TYPE, ThumbnailDataPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailFailedPayload.TYPE, ThumbnailFailedPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(BuildListRequestPayload.TYPE, (payload, context) -> sendList(context.player()));
@@ -120,14 +121,26 @@ public final class BuildBrowserSender {
 				sendMarks(player, name, marks);
 
 				BoxSnapshot sampled = PreviewGrid.sample(now, box, scale);
-				ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, box, scale));
-				PreviewSender.slices(sampled, (offset, palette, indices, last) ->
-					ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
+				stream(player, name, version, box, scale, sampled);
 			} catch (RuntimeException e) {
 				MCVCS.LOGGER.error("Failed to send the commit preview of '{}' to {}", placement.label(), player.getGameProfile().name(), e);
 				ServerPlayNetworking.send(player, new ThumbnailFailedPayload(name, version, "Couldn't show preview"));
 			}
 		});
+	}
+
+	/**
+	 * Sends {@code sampled}, the blocks of version {@code version} of the build called {@code name} on their preview grid,
+	 * announced first and with what can be seen of its block entities ahead of the blocks, since the last of those
+	 * completes the preview.
+	 */
+	private static void stream(ServerPlayer player, String name, int version, BuildBox extent, int scale, BoxSnapshot sampled) {
+		ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, extent, scale));
+		if (ServerPlayNetworking.canSend(player, ThumbnailDataPayload.TYPE)) {
+			VisibleData.slices(sampled, player.registryAccess(), data -> ServerPlayNetworking.send(player, new ThumbnailDataPayload(name, version, data)));
+		}
+		PreviewSender.slices(sampled, (offset, palette, indices, last) ->
+			ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
 	}
 
 	/** Sends every marked block of {@code marks} as {@link CommitChangesPayload}s. */
@@ -216,9 +229,7 @@ public final class BuildBrowserSender {
 			try {
 				Schematic schematic = BuildStorage.readSchematic(name, version);
 				BoxSnapshot snapshot = PreviewGrid.sample(schematic, extent, scale);
-				ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, extent, scale));
-				PreviewSender.slices(snapshot, (offset, palette, indices, last) ->
-					ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
+				stream(player, name, version, extent, scale, snapshot);
 			} catch (NoSuchFileException e) {
 				ServerPlayNetworking.send(player, new ThumbnailFailedPayload(name, version, "Couldn't show preview"));
 			} catch (IOException | RuntimeException e) {

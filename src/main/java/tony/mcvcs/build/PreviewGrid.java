@@ -43,7 +43,8 @@ public final class PreviewGrid {
 	 * The blocks of {@code schematic}, a version of extent {@code extent}, sampled onto its {@link #grid} at
 	 * {@code scale}. Each block of the grid takes a block of its cube that would be drawn, preferring one that fills
 	 * its whole space, so a wall stays a wall however thin and redstone dust running over a floor does not hide it.
-	 * A cube with nothing to draw in it is air. Block entity data is left out; a preview does not show it.
+	 * A cube with nothing to draw in it is air. Block entity data, such as the text of a sign, is kept at scale 1 and
+	 * left out of a coarser grid, where it would be too small to make out.
 	 *
 	 * @throws IllegalArgumentException if the schematic is not the size of {@code extent}
 	 */
@@ -117,7 +118,8 @@ public final class PreviewGrid {
 				}
 			}
 		}
-		return new BoxSnapshot(grid, blocks, Int2ObjectMaps.emptyMap());
+		// At scale 1 the grid is the size of the region, so a block has the same index in both.
+		return new BoxSnapshot(grid, blocks, scale == 1 ? saved.blockEntities() : Int2ObjectMaps.emptyMap());
 	}
 
 	private static int ceilDiv(int value, int divisor) {

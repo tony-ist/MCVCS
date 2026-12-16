@@ -9,11 +9,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -25,6 +28,7 @@ import tony.mcvcs.network.PlacePreviewClearPayload;
 import tony.mcvcs.network.PreviewBeginPayload;
 import tony.mcvcs.network.PreviewBlocksPayload;
 import tony.mcvcs.network.PreviewClearPayload;
+import tony.mcvcs.network.PreviewDataPayload;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.Orientation;
 import org.jspecify.annotations.Nullable;
@@ -58,6 +62,11 @@ public final class PreviewManager {
 			pending = new Pending(payload.name(), payload.version(), payload.dimension(), payload.box(), false, false, false));
 		ClientPlayNetworking.registerGlobalReceiver(PlacePreviewBeginPayload.TYPE, (payload, context) ->
 			pending = new Pending(payload.label(), payload.version(), payload.dimension(), payload.box(), true, payload.force(), payload.paste()));
+		ClientPlayNetworking.registerGlobalReceiver(PreviewDataPayload.TYPE, (payload, context) -> {
+			if (pending != null) {
+				payload.data().into(pending.data);
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(PreviewBlocksPayload.TYPE, (payload, context) -> blocks(payload, context.client()));
 		ClientPlayNetworking.registerGlobalReceiver(PreviewClearPayload.TYPE, (payload, context) -> showVersion(null, context.client()));
 		ClientPlayNetworking.registerGlobalReceiver(PlacePreviewClearPayload.TYPE, (payload, context) -> showPlace(null));
@@ -156,7 +165,7 @@ public final class PreviewManager {
 		if (payload.last()) {
 			pending = null;
 			if (target.place) {
-				showPlace(new PlacePreview(target.build(), target.force, target.paste));
+				showPlace(new PlacePreview(target.build(), target.data, target.force, target.paste));
 				PlacePreviewStatus.refresh(client);
 				PlacePreviewKeys.announce(client);
 			} else {
@@ -255,6 +264,8 @@ public final class PreviewManager {
 		/** Whether the copy is to be pasted rather than placed, see {@link PlacePreview#paste}. */
 		private final boolean paste;
 		private final BlockState[] blocks;
+		/** What can be seen of the block entities among the blocks, by the same index; only sent for a copy. */
+		private final Int2ObjectMap<CompoundTag> data = new Int2ObjectOpenHashMap<>();
 
 		Pending(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean place, boolean force, boolean paste) {
 			this.name = name;
