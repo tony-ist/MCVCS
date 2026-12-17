@@ -44,9 +44,10 @@ import tony.mcvcs.client.place.PlacePreviewBlocks;
 import tony.mcvcs.client.preview.PreviewManager;
 
 /**
- * Signs show in the previews of a build, with what is written on them: in the builds overlay and in the copy
- * {@code /vcs place} shows before it is placed, where they turn with the copy. Told by the colours on the screen: the
- * sign is the only teal thing in the build and its text the only red one. A chest, drawn the same way, shows too.
+ * Signs show in the previews of a build, with what is written on them: in the builds overlay, in the copy
+ * {@code /vcs place} shows before it is placed, where they turn with the copy, and in the version {@code /vcs preview}
+ * shows in place of the build. Told by the colours on the screen: the sign is the only teal thing in the build and its
+ * text the only red one. A chest, drawn the same way, shows too.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsPreviewSignGameTest extends VcsGameTest {
@@ -135,6 +136,44 @@ public class VcsPreviewSignGameTest extends VcsGameTest {
 		turn(context, Orientation.NONE);
 		assertShown(colors(screenshotLastFrame(context, "mcvcs-vcs-place-sign-turned-back"), middle, width), "the copy turned back");
 		runCommand(context, "vcs cancelPlace");
+
+		checkVersion(context, singleplayer, block, sign, middle, width);
+	}
+
+	/** {@code /vcs preview} shows the signs of the version it shows, not the ones standing in the world. */
+	private static void checkVersion(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos block, BlockPos sign,
+									 ScreenRectangle middle, double width) {
+		// v2 has no sign, so the world has nothing to show where the one of v1 was.
+		setBlock(singleplayer, sign, Blocks.AIR.defaultBlockState());
+		runCommand(context, "vcs select " + SIGN_NAME);
+		runCommand(context, "vcs save");
+		runCommand(context, "vcs preview 1");
+		context.waitFor(client -> PreviewManager.active() != null && PreviewManager.active().version() == 1);
+		teleport(singleplayer, sign.offset(0, -1, 3));
+		context.waitTicks(2);
+		lookAt(context, block, sign);
+		assertShown(colors(screenshotWorld(context, singleplayer, "mcvcs-vcs-preview-sign"), middle, width), "the previewed version");
+
+		// A real sign with nothing written on it does not show through the preview.
+		setBlock(singleplayer, sign, Blocks.WARPED_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, Direction.SOUTH));
+		assertShown(colors(screenshotWorld(context, singleplayer, "mcvcs-vcs-preview-sign-over-real"), middle, width), "the version previewed over a real sign");
+
+		runCommand(context, "vcs preview off");
+		context.waitFor(client -> PreviewManager.active() == null);
+		Path off = screenshotWorld(context, singleplayer, "mcvcs-vcs-preview-sign-off");
+		Colors real = colors(off, middle, width);
+		if (real.board() < ENOUGH || real.text() >= ENOUGH) {
+			throw new AssertionError("Expected the real, empty sign once the preview is off but found " + real + ", see " + off);
+		}
+	}
+
+	/** A screenshot without chat, taken once the world's chunks are drawn as they are now. */
+	private static Path screenshotWorld(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name) {
+		context.waitTicks(5);
+		singleplayer.getClientLevel().waitForChunksRender();
+		context.runOnClient(client -> client.gui.getChat().clearMessages(false));
+		context.waitTicks(5);
+		return screenshotLastFrame(context, name);
 	}
 
 	/** Turns the copy being placed to face {@code orientation} and waits until it is drawn that way. */

@@ -39,18 +39,16 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.client.mixin.RenderTypeAccessor;
+import tony.mcvcs.client.preview.PreviewBlockEntities;
 
 /**
  * Turns the blocks a version's block models do not show, such as signs with their text, chests, banners, beds and
@@ -117,19 +115,11 @@ final class BlockEntityMesher implements SubmitNodeCollector, MultiBufferSource 
 	}
 
 	private void draw(Minecraft client, ClientLevel level, Placed block) {
-		if (!(block.state().getBlock() instanceof EntityBlock entityBlock)) {
-			return;
-		}
 		// Above the world, where it has no neighbours: a chest looks for its other half.
-		BlockEntity blockEntity = entityBlock.newBlockEntity(new BlockPos(0, level.getMaxY() + 16, 0), block.state());
-		if (blockEntity == null) {
-			return;
+		BlockEntity blockEntity = PreviewBlockEntities.create(level, new BlockPos(0, level.getMaxY() + 16, 0), block.state(), block.data());
+		if (blockEntity != null) {
+			draw(client, blockEntity, block.at());
 		}
-		blockEntity.setLevel(level);
-		if (block.data() != null) {
-			blockEntity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), block.data()));
-		}
-		draw(client, blockEntity, block.at());
 	}
 
 	private <E extends BlockEntity, S extends BlockEntityRenderState> void draw(Minecraft client, E blockEntity, BlockPos at) {

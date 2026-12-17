@@ -13,9 +13,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
@@ -38,13 +40,13 @@ import org.jspecify.annotations.Nullable;
  * <p>
  * Two things can be shown at once, since they answer different questions: the version {@code /vcs preview} shows in
  * place of a placement's real blocks, and the copy a {@code /vcs place} is about to put down somewhere else in the
- * world. The version is drawn by the world's own chunk meshes: this answers the chunk mesher's block lookups inside its
+ * world. The version is drawn by the world's own chunk meshes: this answers the chunk mesher's lookups inside its
  * box, see {@link tony.mcvcs.client.mixin.RenderSectionRegionMixin}, and keeps the renderer from skipping that box's
  * sections as empty, see {@link tony.mcvcs.client.mixin.ClientChunkCacheMixin}. The copy is drawn by
  * {@link tony.mcvcs.client.place.PlacePreviewBlocks}, apart from the chunks.
  * <p>
- * Packets and events are handled on the client thread; {@link #substitute} runs on the section compile threads and
- * only ever reads the immutable value published through {@link #active}.
+ * Packets and events are handled on the client thread; {@link #covering} runs on the section compile threads and only
+ * ever reads the immutable value published through {@link #active}.
  */
 public final class PreviewManager {
 	/** The version preview currently drawn, or null to draw the real world in every placement. */
@@ -113,12 +115,12 @@ public final class PreviewManager {
 	}
 
 	/**
-	 * The block to draw at {@code pos} in {@code level} instead of the real one, or null to draw the real block.
-	 * Safe to call from any thread.
+	 * The version preview to draw at {@code pos} in {@code level} instead of what is really there, or null to draw the
+	 * real world. Safe to call from any thread.
 	 */
-	public static @Nullable BlockState substitute(ClientLevel level, BlockPos pos) {
+	public static @Nullable ClientPreview covering(ClientLevel level, BlockPos pos) {
 		ClientPreview preview = active;
-		return preview != null && preview.covers(level.dimension(), pos) ? preview.stateAt(pos) : null;
+		return preview != null && preview.covers(level.dimension(), pos) ? preview : null;
 	}
 
 	/**
@@ -165,11 +167,11 @@ public final class PreviewManager {
 		if (payload.last()) {
 			pending = null;
 			if (target.place) {
-				showPlace(new PlacePreview(target.build(), target.data, target.force, target.paste));
+				showPlace(new PlacePreview(target.build(Int2ObjectMaps.emptyMap()), target.data, target.force, target.paste));
 				PlacePreviewStatus.refresh(client);
 				PlacePreviewKeys.announce(client);
 			} else {
-				showVersion(target.build(), client);
+				showVersion(target.build(target.blockEntities(client.level)), client);
 			}
 		}
 	}
@@ -264,7 +266,7 @@ public final class PreviewManager {
 		/** Whether the copy is to be pasted rather than placed, see {@link PlacePreview#paste}. */
 		private final boolean paste;
 		private final BlockState[] blocks;
-		/** What can be seen of the block entities among the blocks, by the same index; only sent for a copy. */
+		/** What can be seen of the block entities among the blocks, by the same index. */
 		private final Int2ObjectMap<CompoundTag> data = new Int2ObjectOpenHashMap<>();
 
 		Pending(String name, int version, ResourceKey<Level> dimension, BuildBox box, boolean place, boolean force, boolean paste) {
@@ -286,8 +288,14 @@ public final class PreviewManager {
 			}
 		}
 
-		ClientPreview build() {
-			return new ClientPreview(name, version, dimension, box, blocks);
+		ClientPreview build(Int2ObjectMap<BlockEntity> blockEntities) {
+			return new ClientPreview(name, version, dimension, box, blocks, blockEntities);
+		}
+
+		/** What draws the signs, chests and the like among the blocks; none if {@code level} is not where they are shown. */
+		Int2ObjectMap<BlockEntity> blockEntities(@Nullable ClientLevel level) {
+			return level != null && level.dimension().equals(dimension)
+				? PreviewBlockEntities.createAll(level, box, blocks, data) : Int2ObjectMaps.emptyMap();
 		}
 	}
 }

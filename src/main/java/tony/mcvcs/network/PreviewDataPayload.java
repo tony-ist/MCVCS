@@ -7,8 +7,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import tony.mcvcs.MCVCS;
 
 /**
- * Server to client, between a {@link PlacePreviewBeginPayload} and its {@link PreviewBlocksPayload}s: what can be seen
- * of some of the copy's block entities, such as the text of its signs. Not sent to a client too old to know it.
+ * Server to client, between a {@link PreviewBeginPayload} or {@link PlacePreviewBeginPayload} and its
+ * {@link PreviewBlocksPayload}s: what can be seen of some of the preview's block entities, such as the text of its
+ * signs. Not sent to a client too old to know it.
  *
  * @param data the data by {@link tony.mcvcs.build.BuildBox} index
  */

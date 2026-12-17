@@ -255,7 +255,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Remote repository to upload/download builds from
 - /vcs tag latest 1.0.0 should be possible and autocomplete latest. /vcs tag 1.0.0 should tag head by default
 - Archiving versions of builds so that they are not shown in lists
-- Disable sounds in test client so that I don't get jumpscared. Also make it creative mode and spanw player as flying not falling if he's in midair
 - Render label of the build on the nearest edge to the player. This way labels of the big builds will be seen better.
 - /vcs off command to turn off diff and preview
 - In tests display test name and sequential number and all number of tests running in chat or just screen.

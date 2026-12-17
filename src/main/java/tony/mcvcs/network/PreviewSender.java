@@ -83,9 +83,6 @@ public final class PreviewSender {
 		boolean force, boolean paste) {
 		BoxSnapshot snapshot = BoxSnapshot.ofSchematic(box, schematic, box, Orientation.NONE);
 		ServerPlayNetworking.send(player, new PlacePreviewBeginPayload(label, version, dimension, box, force, paste));
-		if (ServerPlayNetworking.canSend(player, PreviewDataPayload.TYPE)) {
-			VisibleData.slices(snapshot, player.registryAccess(), data -> ServerPlayNetworking.send(player, new PreviewDataPayload(data)));
-		}
 		stream(player, snapshot);
 	}
 
@@ -94,8 +91,14 @@ public final class PreviewSender {
 		ServerPlayNetworking.send(player, PlacePreviewClearPayload.INSTANCE);
 	}
 
-	/** Sends {@code snapshot} as {@link PreviewBlocksPayload}s, whichever begin payload announced it. */
+	/**
+	 * Sends what can be seen of {@code snapshot}'s block entities as {@link PreviewDataPayload}s, to a client that knows
+	 * them, and then its blocks as {@link PreviewBlocksPayload}s, whichever begin payload announced it.
+	 */
 	private static void stream(ServerPlayer player, BoxSnapshot snapshot) {
+		if (ServerPlayNetworking.canSend(player, PreviewDataPayload.TYPE)) {
+			VisibleData.slices(snapshot, player.registryAccess(), data -> ServerPlayNetworking.send(player, new PreviewDataPayload(data)));
+		}
 		slices(snapshot, (offset, palette, indices, last) ->
 			ServerPlayNetworking.send(player, new PreviewBlocksPayload(offset, palette, indices, last)));
 	}
