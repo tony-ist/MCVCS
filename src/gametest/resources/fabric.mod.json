@@ -16,6 +16,7 @@
 			"tony.mcvcs.gametest.VcsDiffCommandGameTest",
 			"tony.mcvcs.gametest.VcsLiveDiffGameTest",
 			"tony.mcvcs.gametest.VcsBigBuildGameTest",
+			"tony.mcvcs.gametest.VcsOverlayPerformanceGameTest",
 			"tony.mcvcs.gametest.VcsFitCommandGameTest",
 			"tony.mcvcs.gametest.VcsResizeCommandGameTest",
 			"tony.mcvcs.gametest.VcsCheckoutCommandGameTest",
