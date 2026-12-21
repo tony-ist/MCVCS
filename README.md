@@ -237,8 +237,6 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
-- Move reading and comparing off server main thread
-- Changes button should be available immediately, and load changes count asynchronously
 - Sodium fix for previews of builds
 - Preview while saving with "Fit bounding box" selected should show blocks that will be included in the box after save
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo

@@ -400,15 +400,16 @@ public final class BuildBrowserScreen extends Screen {
 
 	/**
 	 * Labels the diff button {@link #HIDE_DIFF} while a diff is highlighted, and otherwise with how many blocks of the
-	 * selected placement changed since the version it holds, asking the server again whenever the selection changes; it
-	 * is greyed out while that is awaited, or when nothing changed and live changes are off. Then lines it up left of
-	 * {@code Commit}.
+	 * selected placement changed since the version it holds, asking the server again whenever the selection changes. It
+	 * can be pressed as soon as the overlay opens, without waiting for the list of builds or for the count, which joins
+	 * the label once it arrives; it is greyed out only when nothing is selected, or nothing changed and live changes are
+	 * off. Then lines it up left of {@code Commit}.
 	 */
 	private void updateDiff() {
 		if (diff == null || commit == null) {
 			return;
 		}
-		ClientPlacement selected = selectedBuild() == null ? null : ClientPlacements.selected();
+		ClientPlacement selected = BuildBrowser.listState() == BuildBrowser.ListState.DENIED ? null : ClientPlacements.selected();
 		if (selected != null && !selected.equals(statusFor)) {
 			statusFor = selected;
 			BuildBrowser.requestStatus();
@@ -425,11 +426,13 @@ public final class BuildBrowserScreen extends Screen {
 			diff.active = false;
 		} else {
 			PlacementStatusPayload status = BuildBrowser.status();
-			int modified = status != null && status.placement().equals(selected.label()) ? status.modified() : PlacementStatusPayload.UNKNOWN;
-			if (status == null) {
-				label = DIFF + " (...)";
-				tooltip = "Counting changes...";
-				diff.active = false;
+			// An answer about another placement was asked for before the selection changed; the right one is on its way.
+			boolean counting = status == null || !status.placement().equals(selected.label());
+			int modified = counting ? PlacementStatusPayload.UNKNOWN : status.modified();
+			if (counting) {
+				label = DIFF;
+				tooltip = "Show the blocks you changed since v" + selected.head() + ". Still counting them...";
+				diff.active = true;
 			} else if (modified == PlacementStatusPayload.UNKNOWN) {
 				label = DIFF + " (?)";
 				tooltip = "Show the blocks you changed since v" + selected.head();
