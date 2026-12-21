@@ -16,10 +16,13 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.diff.ClientDiff;
@@ -122,11 +125,31 @@ public class VcsLiveDiffGameTest extends VcsGameTest {
 				setBlock(singleplayer, first, Blocks.GOLD_BLOCK.defaultBlockState());
 				waitForChanges(context, "the gold block again with live on", changes -> changes.size() == 4 && changes.get(first) == ChangeKind.CHANGED);
 
+			// Blocks set past the chunk, as Alternate Current sets redstone dust, are followed both ways too.
+			setBlockPastChunk(singleplayer, first, Blocks.STONE.defaultBlockState());
+			waitForChanges(context, "the stone block put back past the chunk", changes -> changes.size() == 3 && !changes.containsKey(first));
+			setBlockPastChunk(singleplayer, first, Blocks.GOLD_BLOCK.defaultBlockState());
+			waitForChanges(context, "the gold block set past the chunk", changes -> changes.size() == 4 && changes.get(first) == ChangeKind.CHANGED);
+
 			runCommand(context, "vcs changes off");
 			context.waitFor(client -> DiffManager.active() == null);
 		} finally {
 			context.runOnClient(client -> ClientConfig.load());
 		}
+	}
+
+	/**
+	 * Sets a block straight in its chunk section and only tells the clients, never calling {@code LevelChunk.setBlockState},
+	 * the way Alternate Current sets redstone dust.
+	 */
+	private static void setBlockPastChunk(TestSingleplayerContext singleplayer, BlockPos pos, BlockState state) {
+		singleplayer.getServer().runOnServer(server -> {
+			ServerLevel level = server.overworld();
+			LevelChunk chunk = level.getChunkAt(pos);
+			chunk.getSection(chunk.getSectionIndex(pos.getY())).setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state);
+			level.getChunkSource().blockChanged(pos);
+			chunk.markUnsaved();
+		});
 	}
 
 	private static Map<BlockPos, ChangeKind> changes(ClientGameTestContext context) {
