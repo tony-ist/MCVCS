@@ -237,6 +237,9 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 
 ### Roadmap
 
+- Move reading and comparing off server main thread
+- Changes button should be available immediately, and load changes count asynchronously
+- Sodium fix for previews of builds
 - Preview while saving with "Fit bounding box" selected should show blocks that will be included in the box after save
 - Local history: store sequential block changes for each build that are uncommited, and add ability to navigate them and undo
 - Move command: new command `/vcs move` initiates moving preview for current placement allowing to change its position with numpad keys and press 5 moves it physically in the world, overlay button too ofc
@@ -248,6 +251,7 @@ CC0 1.0 Universal, see [LICENSE](LICENSE).
 - Integrate with discord uploader to upload mcvcs build via discord
 - Rename placement in overlay and command 
 - Open schematic folder for the build button on overlay
+- Command to upgrade builds schems to current MC server version so that diff does not take million years
 
 ### Nice to have
 
