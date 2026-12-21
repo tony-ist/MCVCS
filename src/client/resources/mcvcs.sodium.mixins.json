@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "tony.mcvcs.client.mixin.sodium",
+	"plugin": "tony.mcvcs.client.compat.SodiumMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"LevelSliceMixin",
+		"RenderSectionManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

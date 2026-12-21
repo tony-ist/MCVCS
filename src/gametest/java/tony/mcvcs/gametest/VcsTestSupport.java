@@ -207,7 +207,8 @@ final class VcsTestSupport {
 	 * <p>
 	 * Unlike {@link ClientGameTestContext#takeScreenshot(String)}, this does not render an extra frame. That extra
 	 * frame reuses the previous extraction but the per-frame gizmo collector has already been drained, so anything
-	 * drawn through {@link net.minecraft.gizmos.Gizmos}, such as the selection box, is missing from it.
+	 * drawn through {@link net.minecraft.gizmos.Gizmos}, such as the selection box, is missing from it. Under Sodium the
+	 * extra frame crashes the game.
 	 */
 	static Path screenshotLastFrame(ClientGameTestContext context, String name) {
 		Path file = FabricLoader.getInstance().getGameDir().resolve("screenshots").resolve(name + ".png");

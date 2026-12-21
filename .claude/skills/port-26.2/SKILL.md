@@ -34,7 +34,7 @@ Use PowerShell only.
 
    These compile but look wrong in game:
    - Depth is reversed: nearer is greater, so `LESS_THAN_OR_EQUAL` becomes `GREATER_THAN_OR_EQUAL`.
-   - Changes to how previews pick blocks also need to go in the Sodium mixins (`client/mixin/sodium`), which `main` does not have.
+   - The Sodium mixins (`client/mixin/sodium`) do nothing, without an error, when their targets are not in the Sodium build for 26.2.
 
    For other API changes, look at how `mc-26.2` already does it and at the Minecraft sources. Do not guess.
 5. **Check that nothing was lost.**

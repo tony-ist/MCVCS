@@ -35,11 +35,21 @@ public record ClientPreview(String name, int version, ResourceKey<Level> dimensi
 
 	/** Block to draw at {@code pos}, which must be {@linkplain #covers covered}. */
 	public BlockState stateAt(BlockPos pos) {
-		return blocks[box.index(pos.getX(), pos.getY(), pos.getZ())];
+		return stateAt(pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	/** {@link #stateAt(BlockPos)} by coordinates. */
+	public BlockState stateAt(int x, int y, int z) {
+		return blocks[box.index(x, y, z)];
 	}
 
 	/** Block entity to draw at {@code pos}, which must be {@linkplain #covers covered}, or null if its block has none. */
 	public @Nullable BlockEntity blockEntityAt(BlockPos pos) {
-		return blockEntities.get(box.index(pos.getX(), pos.getY(), pos.getZ()));
+		return blockEntityAt(pos.getX(), pos.getY(), pos.getZ());
+	}
+
+	/** {@link #blockEntityAt(BlockPos)} by coordinates. */
+	public @Nullable BlockEntity blockEntityAt(int x, int y, int z) {
+		return blockEntities.get(box.index(x, y, z));
 	}
 }
