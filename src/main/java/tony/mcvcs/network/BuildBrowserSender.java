@@ -43,13 +43,19 @@ import tony.mcvcs.command.VcsCommand;
  */
 public final class BuildBrowserSender {
 	/** Reads schematics for previews one at a time, in the order they were asked for, away from the server thread. */
-	private static final ExecutorService READER = Executors.newSingleThreadExecutor(runnable -> {
-		Thread thread = new Thread(runnable, "MCVCS preview reader");
-		thread.setDaemon(true);
-		return thread;
-	});
+	private static final ExecutorService READER = singleThread("MCVCS preview reader");
+	/** Counts modified blocks, one request at a time; apart from {@link #READER} so a count does not wait behind every preview. */
+	private static final ExecutorService COUNTER = singleThread("MCVCS change counter");
 
 	private BuildBrowserSender() {
+	}
+
+	private static ExecutorService singleThread(String name) {
+		return Executors.newSingleThreadExecutor(runnable -> {
+			Thread thread = new Thread(runnable, name);
+			thread.setDaemon(true);
+			return thread;
+		});
 	}
 
 	/** Registers the payload types and the receivers; must run on both sides, so it belongs in the main entrypoint. */
@@ -162,7 +168,8 @@ public final class BuildBrowserSender {
 
 	/**
 	 * Tells {@code player} how many blocks of their selected placement differ from the version it holds, the same count
-	 * {@code /vcs load} refuses over. Worked out on the server thread, since it reads the world.
+	 * {@code /vcs load} refuses over. The box is copied on the server thread, since it reads the world; the version is
+	 * read and compared on {@link #COUNTER}.
 	 */
 	private static void sendStatus(ServerPlayer player) {
 		Optional<BuildPlacement> selected = allowed(player) ? BuildRegistry.selected(player) : Optional.empty();
@@ -172,18 +179,33 @@ public final class BuildBrowserSender {
 		}
 		BuildPlacement placement = selected.get();
 		ServerLevel level = player.level().getServer().getLevel(placement.dimension());
-		int modified = PlacementStatusPayload.UNKNOWN;
-		if (level != null) {
-			try {
-				BuildBox box = placement.box();
-				modified = BuildDiff.between(
-					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()),
-					BoxSnapshot.ofLevel(box, level)).size();
-			} catch (IOException | RuntimeException e) {
-				MCVCS.LOGGER.error("Failed to count the modified blocks of '{}' for {}", placement.label(), player.getGameProfile().name(), e);
-			}
+		if (level == null) {
+			ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), PlacementStatusPayload.UNKNOWN));
+			return;
 		}
-		ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), modified));
+		BuildBox box = placement.box();
+		BoxSnapshot now;
+		try {
+			now = BoxSnapshot.ofLevel(box, level);
+		} catch (RuntimeException e) {
+			sendStatusFailed(player, placement, e);
+			return;
+		}
+		COUNTER.execute(() -> {
+			try {
+				int modified = BuildDiff.between(
+					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()), now).size();
+				ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), modified));
+			} catch (IOException | RuntimeException e) {
+				sendStatusFailed(player, placement, e);
+			}
+		});
+	}
+
+	/** Logs why the modified blocks of {@code placement} could not be counted and tells {@code player} the count is unknown. */
+	private static void sendStatusFailed(ServerPlayer player, BuildPlacement placement, Exception reason) {
+		MCVCS.LOGGER.error("Failed to count the modified blocks of '{}' for {}", placement.label(), player.getGameProfile().name(), reason);
+		ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), PlacementStatusPayload.UNKNOWN));
 	}
 
 	/** Whether {@code player} may browse builds: the same permission {@code /vcs} needs. */

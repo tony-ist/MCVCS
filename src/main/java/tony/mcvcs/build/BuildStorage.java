@@ -1,7 +1,7 @@
 package tony.mcvcs.build;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -303,7 +303,10 @@ public final class BuildStorage {
 			throw new NoSuchFileException(file.toString());
 		}
 
-		try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+		// Taken into memory first, so the file is open only for a moment: schematics are read away from the server thread
+		// too, and Windows refuses to move a build's folder, as a rename does, while a file in it is open.
+		byte[] bytes = Files.readAllBytes(file);
+		try (InputStream in = new ByteArrayInputStream(bytes)) {
 			return SpongeSchematic.read(in);
 		} catch (RuntimeException e) {
 			// The data fixer and the NBT classes throw unchecked exceptions on malformed data.

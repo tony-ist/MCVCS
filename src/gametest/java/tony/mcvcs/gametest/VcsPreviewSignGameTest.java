@@ -96,7 +96,7 @@ public class VcsPreviewSignGameTest extends VcsGameTest {
 		waitForReady(context, CHEST_NAME, 1);
 		moveAway(context);
 		context.waitTicks(5);
-		Path overlay = context.takeScreenshot("mcvcs-builds-overlay-sign");
+		Path overlay = screenshotLastFrame(context, "mcvcs-builds-overlay-sign");
 		ScreenRectangle cell = cellOf(context, SIGN_NAME);
 		double width = context.computeOnClient(client -> (double) client.getWindow().getGuiScaledWidth());
 		assertShown(colors(overlay, cell, width), "the builds overlay");

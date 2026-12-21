@@ -117,6 +117,7 @@ public class VcsOverlayPerformanceGameTest extends VcsGameTest {
 	private static Map<String, String> threads() {
 		Map<String, String> threads = new LinkedHashMap<>();
 		threads.put(SERVER_THREAD, "server");
+		threads.put("MCVCS change counter", "change counter");
 		threads.put("MCVCS preview reader", "preview reader");
 		threads.put("MCVCS preview mesher", "preview mesher");
 		threads.put(RENDER_THREAD, "client");
@@ -206,7 +207,7 @@ public class VcsOverlayPerformanceGameTest extends VcsGameTest {
 	 */
 	private void open(ClientGameTestContext context, TestSingleplayerContext singleplayer, String what, boolean selected) {
 		catchUp(context, singleplayer);
-		// The last answer stays until the overlay asks again, which it does only once it has the list.
+		// The last answer stays until the overlay asks again.
 		PlacementStatusPayload stale = context.computeOnClient(client -> BuildBrowser.status());
 		boolean first = context.computeOnClient(client -> BuildBrowser.listState() == BuildBrowser.ListState.NONE);
 		Map<String, Long> cpu = cpu();

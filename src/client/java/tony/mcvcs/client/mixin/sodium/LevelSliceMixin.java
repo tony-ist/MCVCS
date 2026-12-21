@@ -25,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * {@link tony.mcvcs.client.mixin.RenderSectionRegionMixin} does for the game's own mesher.
  * <p>
  * {@link LevelSlice} is Sodium's snapshot of the world a section is meshed from. Its other block and fluid getters
- * all go through {@code getBlockState(int, int, int)}, and block entities through {@code getBlockEntity(int, int, int)},
- * so overriding those two is enough.
+ * all go through {@code getBlockState(int, int, int)}, so overriding that one is enough. The same goes for block
+ * entities, such as signs with their text, and {@code getBlockEntity(int, int, int)}.
  */
 @Mixin(value = LevelSlice.class, remap = false)
 abstract class LevelSliceMixin {

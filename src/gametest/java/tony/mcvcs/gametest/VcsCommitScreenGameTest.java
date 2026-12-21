@@ -108,9 +108,19 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			setBlock(singleplayer, min.offset(2, 2, 0), Blocks.AIR.defaultBlockState());
 			setBlock(singleplayer, min.offset(0, 2, 2), Blocks.COBBLESTONE.defaultBlockState());
 
-			// The Diff button, left of Commit, counts them and toggles their highlighting in the world.
-			context.getInput().pressKey(BuildBrowserKey.KEY);
-			context.waitForScreen(BuildBrowserScreen.class);
+			// The Diff button can be pressed at once, before the server has sent the builds or the count: neither can arrive
+			// while this runs, since answers are handled on the client thread too.
+			context.runOnClient(client -> {
+				client.gui.setScreen(new BuildBrowserScreen());
+				Button diff = headerButton(client, BuildBrowserScreen.DIFF);
+				if (BuildBrowser.listState() != BuildBrowser.ListState.LOADING || BuildBrowser.status() != null) {
+					throw new AssertionError("Expected the builds and the count still to be on their way");
+				}
+				if (diff == null || !diff.active) {
+					throw new AssertionError("Expected Diff pressable without a count as soon as the overlay opens");
+				}
+			});
+			// Left of Commit, it then counts them and toggles their highlighting in the world.
 			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (3)") != null);
 			context.runOnClient(client -> {
 				Button diff = headerButton(client, BuildBrowserScreen.DIFF + " (3)");
