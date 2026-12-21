@@ -38,7 +38,9 @@ Use PowerShell only.
    - The left mouse button is 1, not 0: use `InputConstants.MOUSE_BUTTON_LEFT`, never a number, in tests too.
    - Block state NBT keys are `id` and `properties`, not `Name` and `Properties`. Builds saved by older versions still use the old ones, see `SpongeSchematic.blockState`.
    - Numpad key codes are not in digit order: 0 comes after 9.
-   - Translucent terrain is drawn inside an open render pass, so the mod's own meshes are drawn at `LevelRenderEvents.END_MAIN` into `gameRenderer.mainRenderTarget()`.
+   - Translucent terrain is drawn inside an open render pass, so the mod's own meshes are drawn later, into `gameRenderer.mainRenderTarget()`: at `LevelRenderEvents.AFTER_RENDER_PASS` if blocks in front should hide them, at `END_MAIN` only if they show through blocks. By `END_MAIN` the depth is already cleared.
+   - Opening a screen puts the cursor back where the real mouse is: in tests, move it before scrolling or hovering.
+   - The owner of a singleplayer world has every permission, whatever the ops list says. For a lower level in tests, see `VcsDeletePermissionGameTest.setGuest`.
 
    For other API changes, look at how `mc-26.3` already does it and at the Minecraft sources. Do not guess.
 5. **Check that nothing was lost.**
