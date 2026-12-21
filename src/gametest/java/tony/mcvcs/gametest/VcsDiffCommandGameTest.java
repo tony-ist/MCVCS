@@ -296,6 +296,16 @@ public class VcsDiffCommandGameTest extends VcsGameTest {
 		));
 		assertShell(DiffHighlights.build(ell), Map.of(ChangeKind.CHANGED, 10), Map.of(ChangeKind.CHANGED, 18));
 
+		// A lone block in the far corner, with nothing changed at the near one, gets its shell where it is.
+		DiffHighlights.Shell far = DiffHighlights.build(new BuildDiff(box, List.of(
+			new BlockChange(max, Blocks.STONE.defaultBlockState(), Blocks.DIRT.defaultBlockState()))));
+		assertShell(far, Map.of(ChangeKind.CHANGED, 6), Map.of(ChangeKind.CHANGED, 12));
+		AABB around = new AABB(max).inflate(DiffHighlights.OUTSET + 1.0E-6);
+		if (!far.faces().stream().allMatch(f -> around.contains(f.a()) && around.contains(f.c()))
+			|| !far.edges().stream().allMatch(e -> around.contains(e.start()) && around.contains(e.end()))) {
+			throw new AssertionError("Expected the shell of the lone block around " + max + " but got " + far);
+		}
+
 		if (!DiffHighlights.build(new BuildDiff(box, List.of())).faces().isEmpty()) {
 			throw new AssertionError("Expected no shell for a diff without changes");
 		}
