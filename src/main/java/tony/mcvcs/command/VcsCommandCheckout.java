@@ -26,6 +26,7 @@ import tony.mcvcs.diff.BuildDiff;
 import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.DiffSender;
+import tony.mcvcs.network.OverlayCommands;
 import tony.mcvcs.network.PreviewSender;
 
 /**
@@ -61,7 +62,7 @@ public final class VcsCommandCheckout {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 
@@ -74,7 +75,7 @@ public final class VcsCommandCheckout {
 		int checkedOut = resolved.get();
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
@@ -83,9 +84,11 @@ public final class VcsCommandCheckout {
 		// The new box may reach past the old one; those blocks belong to nobody yet, so nothing else may be there.
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), placement.dimension(), to, placement);
 		if (overlapping.isPresent()) {
-			source.sendFailure(Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
+			VcsMessages.failure(source, Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
 				.append(" to " + VcsMessages.size(to) + ", overlapping ").append(VcsMessages.placement(overlapping.get()))
-				.append(VcsMessages.NO_OVERLAP + ", so move one of them first"));
+				.append(VcsMessages.NO_OVERLAP + ". Select ").append(VcsMessages.placement(overlapping.get()))
+				.append(OverlayCommands.fromOverlay(source) ? Component.literal(", then use Resize or Unplace under More options")
+					: Component.literal(", then run ").append(ChatButtons.command("/vcs resize")).append(" or ").append(ChatButtons.command("/vcs unplace"))));
 			return 0;
 		}
 
@@ -102,23 +105,24 @@ public final class VcsCommandCheckout {
 			uncommitted = changes.size();
 			inTheWay = nonAirOutside(to, from, level);
 			if (uncommitted > 0 && !force) {
-				source.sendFailure(Component.empty().append(VcsMessages.placement(placement)).append(" has " + VcsMessages.unsavedChanges(uncommitted) + " since v" + placement.head() + "; run ")
+				VcsMessages.failure(source, Component.empty().append(VcsMessages.placement(placement)).append(" has " + VcsMessages.unsavedChanges(uncommitted) + " since v" + placement.head() + "; run ")
 					.append(ChatButtons.command("/vcs save")).append(" first, ").append(ChatButtons.command("/vcs changes")).append(" to see them, or add " + VcsCommand.FORCE + " to delete them"));
 				return 0;
 			}
 			if (inTheWay > 0 && !force) {
-				source.sendFailure(Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
+				VcsMessages.failure(source, Component.literal("Loading v" + checkedOut + " would grow ").append(VcsMessages.placement(placement))
 					.append(" from " + VcsMessages.size(from) + " to " + VcsMessages.size(to) + ", overwriting " + inTheWay
-						+ (inTheWay == 1 ? " block" : " blocks") + " in the way; clear them or add " + VcsCommand.FORCE + " to overwrite them"));
+						+ (inTheWay == 1 ? " block" : " blocks") + " in the way; clear them or "
+						+ (OverlayCommands.fromOverlay(source) ? "tick Discard unsaved changes when you load" : "add " + VcsCommand.FORCE) + " to overwrite them"));
 				return 0;
 			}
 			schematic = BuildStorage.readSchematic(build.name(), checkedOut);
 		} catch (NoSuchFileException e) {
-			source.sendFailure(VcsMessages.missingVersion(build.name(), checkedOut));
+			VcsMessages.failure(source, VcsMessages.missingVersion(build.name(), checkedOut));
 			return 0;
 		} catch (IOException | IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to check out '{}' v{} for {}", placement.label(), checkedOut, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to load: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to load: " + e.getMessage()));
 			return 0;
 		}
 
@@ -132,7 +136,7 @@ public final class VcsCommandCheckout {
 			BuildPlacer.place(level, clear, schematic, to, placement.orientation());
 		} catch (IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to check out '{}' v{} for {}", placement.label(), checkedOut, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to load: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to load: " + e.getMessage()));
 			return 0;
 		}
 		MCVCS.LOGGER.info("{} checked out '{}' v{} into {} in {}, overwriting {} uncommitted and {} foreign blocks",
@@ -153,23 +157,19 @@ public final class VcsCommandCheckout {
 			BuildSync.broadcast(source.getServer());
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to record v{} as checked out for '{}' for {}", checkedOut, placement.label(), player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Loaded ").append(VcsMessages.placement(placement)).append(" v" + checkedOut + " but failed to remember it: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Loaded ").append(VcsMessages.placement(placement)).append(" v" + checkedOut + " but failed to remember it: " + e.getMessage()));
 			return 0;
 		}
 
-		source.sendSuccess(() -> {
+		VcsMessages.success(source, () -> {
 			MutableComponent message = Component.literal("Loaded ").append(VcsMessages.placement(placement))
 				.append(" " + build.versionLabel(checkedOut) + " (" + VcsMessages.size(to) + ", " + to.volume() + " blocks)");
 			if (uncommitted > 0 || inTheWay > 0) {
 				// Only a forced checkout gets here; those blocks are gone for good.
 				message.append(", overwriting " + (uncommitted + inTheWay) + " " + (uncommitted + inTheWay == 1 ? "block" : "blocks"));
 			}
-			if (checkedOut == build.version()) {
-				return message;
-			}
-			return message.append("; the latest is v" + build.version() + ", run ")
-				.append(ChatButtons.command("/vcs load latest")).append(" to go back to it");
-		}, false);
+			return message;
+		});
 		return 1;
 	}
 

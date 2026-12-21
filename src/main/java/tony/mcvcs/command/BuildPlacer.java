@@ -21,7 +21,8 @@ import tony.mcvcs.build.Schematic;
 
 /**
  * Puts blocks into the world for the commands that change it: {@code /vcs load} and {@code /vcs place} lay a
- * version over the boxes they empty, and {@code /vcs unplace} and {@code /vcs delete -c} only empty a box.
+ * version over the boxes they empty, {@code /vcs place -p} pastes one without its air, {@code /vcs unplace} and
+ * {@code /vcs delete -c} only empty a box, and {@code /vcs undo} takes a place or paste back.
  * <p>
  * The blocks are set with {@link #FLAGS}: clients are told, and nothing else happens. No block is told its
  * neighbour changed, none reshapes itself to its neighbours, none reacts to being placed, and a container that is
@@ -58,6 +59,47 @@ final class BuildPlacer {
 			for (BlockPos pos : BlockPos.betweenClosed(covered.min(), covered.max())) {
 				int index = covered.index(pos.getX(), pos.getY(), pos.getZ());
 				set(level, pos, blocks.state(index), blocks.data(index), reporter);
+			}
+		}
+	}
+
+	/**
+	 * Sets every block of {@code blocks} that is not air where its box says, and leaves the rest of the box as it is,
+	 * the way WorldEdit's {@code //paste -a} does. Overwrites whatever stands under those blocks, so the caller makes
+	 * sure nothing does.
+	 */
+	static void paste(ServerLevel level, BoxSnapshot blocks) {
+		BuildBox box = blocks.box();
+		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(MCVCS.LOGGER)) {
+			for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+				int index = box.index(pos.getX(), pos.getY(), pos.getZ());
+				BlockState state = blocks.state(index);
+				if (!state.isAir()) {
+					set(level, pos, state, blocks.data(index), reporter);
+				}
+			}
+		}
+	}
+
+	/** Puts every block of {@code blocks} back where its box says, air included, as when they were copied from the world. */
+	static void restore(ServerLevel level, BoxSnapshot blocks) {
+		BuildBox box = blocks.box();
+		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(MCVCS.LOGGER)) {
+			for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+				int index = box.index(pos.getX(), pos.getY(), pos.getZ());
+				set(level, pos, blocks.state(index), blocks.data(index), reporter);
+			}
+		}
+	}
+
+	/** Empties every block {@link #paste} set from {@code blocks}, the ones that are not air, and leaves the rest of the box alone. */
+	static void unpaste(ServerLevel level, BoxSnapshot blocks) {
+		BuildBox box = blocks.box();
+		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(MCVCS.LOGGER)) {
+			for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+				if (!blocks.state(box.index(pos.getX(), pos.getY(), pos.getZ())).isAir()) {
+					set(level, pos, Blocks.AIR.defaultBlockState(), null, reporter);
+				}
 			}
 		}
 	}

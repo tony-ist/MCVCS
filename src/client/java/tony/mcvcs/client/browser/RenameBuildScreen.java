@@ -14,15 +14,16 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
-import tony.mcvcs.build.Build;
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.network.BuildSummary;
 
 /**
  * Renames a build, for the {@code Rename} item of a cell's menu in the builds overlay: a window over the overlay with
  * the build's name in a field to edit. {@code Save}, or Enter in the field, runs {@code /vcs rename} as if typed and
- * goes back to the overlay, whose list is asked for again once the build is renamed. It can only be pressed once the
- * field holds a name a new build may have, other than the build's own. {@code Cancel}, Escape or a click outside the
- * window goes back to the overlay; the overlay's key closes both.
+ * goes back to the overlay, whose list is asked for again once the build is renamed. Spaces in the name become dashes
+ * then, see {@link TypedBuildName}. It can only be pressed once the name that makes is one a new build may have, other
+ * than the build's own and not taken by another build. {@code Cancel}, Escape or a click outside the window goes back to
+ * the overlay; the overlay's key closes both.
  */
 public final class RenameBuildScreen extends Screen {
 	/** Labels of the window's buttons. */
@@ -81,9 +82,19 @@ public final class RenameBuildScreen extends Screen {
 		setInitialFocus(field);
 	}
 
-	/** Whether the field holds a name the build may be renamed to: one a new build may have, and not its own. */
+	/** Whether the name typed makes the build's own, so there is nothing to rename. */
+	private boolean isUnchanged() {
+		return TypedBuildName.toBuildName(name).equals(build.name());
+	}
+
+	/** Why the build cannot be renamed to the name typed, or null if it can, or if that is its own name. */
+	private @Nullable String refusal() {
+		return isUnchanged() ? null : TypedBuildName.refusal(name, build.name());
+	}
+
+	/** Whether the field holds a name the build may be renamed to. */
 	private boolean canSave() {
-		return Build.isValidNewName(name) && !name.equals(build.name());
+		return !isUnchanged() && refusal() == null;
 	}
 
 	/** Lets {@code Save} be pressed only for a name the build may be renamed to, and says why not otherwise. */
@@ -92,8 +103,17 @@ public final class RenameBuildScreen extends Screen {
 			return;
 		}
 		save.active = canSave();
-		save.setTooltip(save.active || name.isEmpty() || name.equals(build.name()) ? null : Tooltip.create(Component.literal(
-			CreateBuildScreen.NAME_RULE)));
+		String refusal = refusal();
+		save.setTooltip(refusal == null || name.isEmpty() ? null : Tooltip.create(Component.literal(refusal)));
+	}
+
+	/** The list of builds may arrive while the window is open, and with it a build that has the name typed. */
+	@Override
+	public void tick() {
+		super.tick();
+		if (save != null && save.active != canSave()) {
+			updateSave();
+		}
 	}
 
 	@Override
@@ -121,8 +141,8 @@ public final class RenameBuildScreen extends Screen {
 	}
 
 	/**
-	 * Goes back to the overlay and runs {@code /vcs rename} as if typed, so the server checks the permission and the
-	 * name and answers in chat the way it does for the command. The list is asked for again once it is done.
+	 * Goes back to the overlay and runs {@code /vcs rename}, so the server checks the permission and the name. The list
+	 * is asked for again once it is done.
 	 */
 	private void save() {
 		if (!canSave() || minecraft == null) {
@@ -131,7 +151,7 @@ public final class RenameBuildScreen extends Screen {
 		LocalPlayer player = minecraft.player;
 		onClose();
 		if (player != null) {
-			player.connection.sendCommand("vcs rename " + build.name() + " " + name);
+			OverlayCommandSender.run("vcs rename " + build.name() + " " + TypedBuildName.toBuildName(name));
 			BuildBrowser.refreshAfterCommand();
 		}
 	}

@@ -99,7 +99,7 @@ public final class ChatButtons {
 	}
 
 	/** The first word of {@code command}, which has no leading slash. */
-	private static String root(String command) {
+	static String root(String command) {
 		int space = command.indexOf(' ');
 		return space < 0 ? command : command.substring(0, space);
 	}

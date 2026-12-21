@@ -32,8 +32,9 @@ import tony.mcvcs.network.PendingClickPayload;
  * and the block clicked after it as the corners of the build's box, and {@code /vcs select}
  * takes the placement it belongs to; either way the command {@linkplain #arm arms} the player and their next punch of
  * a block, with anything or nothing in hand, or right-click of one with an empty main hand, hands the block over. The
- * click does nothing else: the block is neither broken nor used, and Fabric has the server tell the client so, in case
- * it already broke or toggled the block on its side.
+ * click does nothing else: the block is neither broken nor used. A client with the mod does not break the block on its
+ * side either; for one without it, or a block toggled by a right-click, Fabric has the server tell the client what is
+ * there.
  * <p>
  * Other mods' tools go first, see {@link #PHASE}: a click one of them takes, such as a WorldEdit wand setting a
  * position, is not a click here, and the player stays armed for the next one. A player has one armed click at
@@ -144,8 +145,7 @@ public final class PendingClick {
 	}
 
 	private static InteractionResult onClick(Player player, Level level, BlockPos pos) {
-		// The client fires the same events for its own player; only the server acts, and it tells the client what
-		// became of the block.
+		// The client fires the same events for its own player; only the server acts.
 		if (!(player instanceof ServerPlayer serverPlayer) || !(level instanceof ServerLevel serverLevel)) {
 			return InteractionResult.PASS;
 		}

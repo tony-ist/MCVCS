@@ -15,6 +15,7 @@ import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildStorage;
 import tony.mcvcs.build.Schematic;
 import tony.mcvcs.network.BuildSync;
+import tony.mcvcs.network.DiffSender;
 
 /**
  * Saves a build's box as one of its versions, the way {@code /vcs create}, {@code /vcs save} and {@code /vcs fit}
@@ -71,7 +72,8 @@ public final class BuildSaver {
 	/**
 	 * Copies the box of {@code placement}, the placement the version is committed from, into a schematic anchored at
 	 * the configured origin, writes it as its build's version {@link BuildPlacement#head} and the build itself to
-	 * {@link BuildStorage} and tells every client about the new state of the build. {@code placement} must already
+	 * {@link BuildStorage}, tells every client about the new state of the build and stops highlighting the saving
+	 * player's changes. {@code placement} must already
 	 * be seen through the build with that version, which is the extent saved for it.
 	 * <p>
 	 * A version is always saved unturned, so the blocks of a turned or mirrored placement are turned back first, and
@@ -88,6 +90,10 @@ public final class BuildSaver {
 		Schematic schematic = new Schematic(ORIGIN_CORNER.of(unturned).offset(ORIGIN_OFFSET), blocks);
 		Path file = BuildStorage.save(build, version, schematic);
 		MCVCS.LOGGER.info("{} saved build '{}' v{} from {} in {} at {}", player.getGameProfile().name(), build.name(), version, box, level.dimension().identifier(), file);
+		// The changes highlighted so far are all in the version just saved, so they are no longer changes.
+		if (DiffSender.canSend(player)) {
+			DiffSender.clear(player);
+		}
 		// Builds are shared, so every client's list just changed; the caller's own selection is sent once it is updated.
 		BuildSync.broadcast(level.getServer());
 		return file;

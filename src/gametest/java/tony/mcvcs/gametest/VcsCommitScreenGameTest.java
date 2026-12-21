@@ -5,6 +5,7 @@ import static tony.mcvcs.gametest.VcsTestSupport.fillBox;
 import static tony.mcvcs.gametest.VcsTestSupport.playerPos;
 import static tony.mcvcs.gametest.VcsTestSupport.read;
 import static tony.mcvcs.gametest.VcsTestSupport.resetBuilds;
+import static tony.mcvcs.gametest.VcsTestSupport.runCommand;
 import static tony.mcvcs.gametest.VcsTestSupport.schematic;
 import static tony.mcvcs.gametest.VcsTestSupport.setBlock;
 
@@ -33,9 +34,9 @@ import tony.mcvcs.network.CommitPreviewPayload;
 
 /**
  * The builds overlay's Commit button, left of Checkout, opens a window previewing the selected placement as it would
- * be committed: with nothing changed it says so and greys out Commit and Show modified blocks; with a block added,
+ * be committed: with nothing changed it says so and greys out Show modified blocks, and Commit too once Fit bounding box, ticked at first, is unticked; with a block added,
  * one removed and one changed it counts each and marks them in the preview; Show modified blocks runs
- * {@code /vcs changes}; the overlay's Diff button, left of Commit, counts the changes and toggles their highlighting; Fit bounding box lets Commit be pressed with nothing changed; Commit with a tag typed and Fit bounding box ticked commits the placement as the next version with that tag.
+ * {@code /vcs changes}; the overlay's Diff button, left of Commit, counts the changes and toggles their highlighting; Commit with a tag typed and Fit bounding box left ticked commits the placement as the next version with that tag.
  */
 @SuppressWarnings("UnstableApiUsage")
 public class VcsCommitScreenGameTest extends VcsGameTest {
@@ -55,7 +56,7 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			create(context, singleplayer, NAME, min, max);
 			read(schematic(NAME, 1));
 
-			// Nothing changed: Commit and Show modified blocks are greyed out.
+			// Nothing changed: Show modified blocks is greyed out, but fitting the box, ticked at first, can still save.
 			openCommit(context);
 			waitForSummary(context);
 			context.runOnClient(client -> {
@@ -63,11 +64,15 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 				if (summary.total() != 0) {
 					throw new AssertionError("Expected nothing changed but got " + summary);
 				}
-				if (screen(client).widgetOf(CommitScreen.COMMIT).active || screen(client).widgetOf(CommitScreen.SHOW_MODIFIED).active) {
-					throw new AssertionError("Expected Commit and Show modified blocks greyed out with nothing changed");
+				if (!screen(client).widgetOf(CommitScreen.COMMIT).active || screen(client).widgetOf(CommitScreen.SHOW_MODIFIED).active) {
+					throw new AssertionError("Expected Commit pressable with Fit bounding box ticked at first, and Show modified blocks greyed out");
 				}
 			});
-			// Fitting the box can save even with nothing changed.
+			// Without fitting there is nothing to save.
+			clickWidget(context, CommitScreen.FIT);
+			if (context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
+				throw new AssertionError("Expected Commit greyed out with Fit bounding box unticked and nothing changed");
+			}
 			clickWidget(context, CommitScreen.FIT);
 			if (!context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
 				throw new AssertionError("Expected Commit pressable with Fit bounding box ticked");
@@ -79,17 +84,43 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 			context.waitForScreen(BuildBrowserScreen.class);
 			context.waitFor(client -> BuildBrowser.commitPreview() == null);
-			context.getInput().pressKey(BuildBrowserKey.KEY);
-			context.waitFor(client -> client.gui.screen() == null);
+
+			// Nothing changed: Diff (0) is greyed out, unless live changes are on, when it shows new changes as they come.
+			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(false)));
+			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)") != null);
+			context.waitTicks(2);
+			if (context.computeOnClient(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)").active)) {
+				throw new AssertionError("Expected Diff (0) greyed out with nothing changed and live changes off");
+			}
+			context.runOnClient(client -> ClientConfig.override(ClientConfig.settings().withLiveChanges(true)));
+			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (0)").active);
+			context.waitTicks(2);
+			clickHeader(context, BuildBrowserScreen.DIFF + " (0)");
+			context.waitFor(client -> client.gui.screen() == null && DiffManager.active() != null);
+			setBlock(singleplayer, max, Blocks.STONE_BRICKS.defaultBlockState());
+			context.waitFor(client -> DiffManager.active().diff().size() == 1, 200);
+			runCommand(context, "vcs changes off");
+			context.waitFor(client -> DiffManager.active() == null);
+			setBlock(singleplayer, max, Blocks.AIR.defaultBlockState());
 
 			// One block added, one removed, one changed: each counted and marked.
 			setBlock(singleplayer, max, Blocks.STONE_BRICKS.defaultBlockState());
 			setBlock(singleplayer, min.offset(2, 2, 0), Blocks.AIR.defaultBlockState());
 			setBlock(singleplayer, min.offset(0, 2, 2), Blocks.COBBLESTONE.defaultBlockState());
 
-			// The Diff button, left of Commit, counts them and toggles their highlighting in the world.
-			context.getInput().pressKey(BuildBrowserKey.KEY);
-			context.waitForScreen(BuildBrowserScreen.class);
+			// The Diff button can be pressed at once, before the server has sent the builds or the count: neither can arrive
+			// while this runs, since answers are handled on the client thread too.
+			context.runOnClient(client -> {
+				client.gui.setScreen(new BuildBrowserScreen());
+				Button diff = headerButton(client, BuildBrowserScreen.DIFF);
+				if (BuildBrowser.listState() != BuildBrowser.ListState.LOADING || BuildBrowser.status() != null) {
+					throw new AssertionError("Expected the builds and the count still to be on their way");
+				}
+				if (diff == null || !diff.active) {
+					throw new AssertionError("Expected Diff pressable without a count as soon as the overlay opens");
+				}
+			});
+			// Left of Commit, it then counts them and toggles their highlighting in the world.
 			context.waitFor(client -> headerButton(client, BuildBrowserScreen.DIFF + " (3)") != null);
 			context.runOnClient(client -> {
 				Button diff = headerButton(client, BuildBrowserScreen.DIFF + " (3)");
@@ -133,12 +164,11 @@ public class VcsCommitScreenGameTest extends VcsGameTest {
 			context.waitFor(client -> client.gui.screen() == null);
 			context.waitFor(client -> DiffManager.active() != null);
 
-			// The tag typed goes with the commit, also with Fit bounding box ticked; the box already fits, so it saves as is.
+			// The tag typed goes with the commit, also with Fit bounding box left ticked; the box already fits, so it saves as is.
 			openCommit(context);
 			waitForSummary(context);
 			clickWidget(context, "Label");
 			context.getInput().typeChars("2.0");
-			clickWidget(context, CommitScreen.FIT);
 			context.waitTicks(2);
 			if (!context.computeOnClient(client -> screen(client).widgetOf(CommitScreen.COMMIT).active)) {
 				throw new AssertionError("Expected Commit pressable with a new tag");

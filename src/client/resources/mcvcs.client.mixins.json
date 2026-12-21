@@ -3,11 +3,12 @@
 	"package": "tony.mcvcs.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ClientChunkCacheMixin",
 		"MinecraftMixin",
 		"MouseHandlerMixin",
 		"PictureInPictureRendererAccessor",
-		"RenderSectionRegionMixin"
+		"RenderSectionRegionMixin",
+		"RenderTypeAccessor",
+		"SectionOcclusionGraphMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

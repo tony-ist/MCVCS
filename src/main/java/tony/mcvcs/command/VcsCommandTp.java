@@ -36,7 +36,7 @@ public final class VcsCommandTp {
 		}
 		Optional<String> placement = build.get().defaultPlacementName();
 		if (placement.isEmpty()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is not in this world; run ")
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is not in this world; run ")
 				.append(ChatButtons.command("/vcs place " + buildName)).append(" to put a copy here"));
 			return 0;
 		}
@@ -52,7 +52,7 @@ public final class VcsCommandTp {
 		}
 		Optional<BuildPlacement> placement = BuildPlacement.of(build.get(), placementName);
 		if (placement.isEmpty()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has no copy ").append(VcsMessages.name(placementName))
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" has no copy ").append(VcsMessages.name(placementName))
 				.append("; it has " + (build.get().placements().isEmpty() ? "none" : String.join(", ", build.get().placementNames()))));
 			return 0;
 		}
@@ -64,7 +64,7 @@ public final class VcsCommandTp {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 		return teleport(source, player, selected.get());
@@ -74,7 +74,7 @@ public final class VcsCommandTp {
 	private static Optional<Build> find(CommandSourceStack source, String buildName) {
 		Optional<Build> build = BuildRegistry.find(source.getServer(), buildName);
 		if (build.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)).append("; see ").append(ChatButtons.command("/vcs builds")));
 		}
 		return build;
 	}
@@ -83,7 +83,7 @@ public final class VcsCommandTp {
 	private static int teleport(CommandSourceStack source, ServerPlayer player, BuildPlacement placement) {
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
@@ -92,7 +92,7 @@ public final class VcsCommandTp {
 		double y = box.max().getY() + 1;
 		double z = box.min().getZ() + box.sizeZ() / 2.0;
 		player.teleportTo(level, x, y, z, Relative.ROTATION, 0, 0, true);
-		source.sendSuccess(() -> Component.literal("Teleported on top of ").append(VcsMessages.placement(placement)), false);
+		VcsMessages.success(source, () -> Component.literal("Teleported on top of ").append(VcsMessages.placement(placement)));
 		return 1;
 	}
 }

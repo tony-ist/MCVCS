@@ -9,12 +9,17 @@ import java.util.concurrent.Executors;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import tony.mcvcs.MCVCS;
+import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.ClientPlacement;
+import tony.mcvcs.build.PreviewGrid;
 import tony.mcvcs.client.build.ClientPlacements;
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.network.BuildListPayload;
@@ -27,6 +32,7 @@ import tony.mcvcs.network.PlacementStatusPayload;
 import tony.mcvcs.network.PlacementStatusRequestPayload;
 import tony.mcvcs.network.ThumbnailBeginPayload;
 import tony.mcvcs.network.ThumbnailBlocksPayload;
+import tony.mcvcs.network.ThumbnailDataPayload;
 import tony.mcvcs.network.ThumbnailFailedPayload;
 import tony.mcvcs.network.ThumbnailRequestPayload;
 
@@ -38,7 +44,8 @@ import tony.mcvcs.network.ThumbnailRequestPayload;
  * it is open. Previews are asked for as the list arrives, for every build no bigger than
  * {@link ClientConfig.Settings#autoDownloadLimit}, and for a bigger one when its cell is clicked. A version never
  * changes once committed, so a preview is asked for once and kept until the client leaves the server; a refreshed
- * list that names a newer version gets a new preview for it, and one that failed is asked for again.
+ * list that names a newer version, or the same one undone and saved again, gets a new preview for it, and
+ * one that failed is asked for again.
  * <p>
  * Blocks arrive on the client thread; the mesh is built on a thread of its own, one preview at a time, and put on the
  * GPU back on the client thread.
@@ -56,6 +63,8 @@ public final class BuildBrowser {
 		DENIED
 	}
 
+	/** How many times coarser than the server sent it a preview may be drawn before it is given up as too detailed. */
+	private static final int MAX_COARSENING = 8;
 	/** Builds preview meshes one at a time, away from the client thread. */
 	private static final ExecutorService MESHER = Executors.newSingleThreadExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "MCVCS preview mesher");
@@ -85,6 +94,12 @@ public final class BuildBrowser {
 				thumbnail.begin(payload.extent(), payload.scale());
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(ThumbnailDataPayload.TYPE, (payload, context) -> {
+			Thumbnail thumbnail = inFlight(payload.build(), payload.version());
+			if (thumbnail != null) {
+				thumbnail.accept(payload.data());
+			}
+		});
 		ClientPlayNetworking.registerGlobalReceiver(ThumbnailBlocksPayload.TYPE, (payload, context) -> blocks(payload));
 		ClientPlayNetworking.registerGlobalReceiver(PlacementStatusPayload.TYPE, (payload, context) -> status = payload);
 		ClientPlayNetworking.registerGlobalReceiver(CommitPreviewPayload.TYPE, (payload, context) -> {
@@ -107,7 +122,12 @@ public final class BuildBrowser {
 		ClientPlacements.onUpdate(() -> {
 			if (refreshOnSync) {
 				refreshOnSync = false;
+				// The list shown stays until the new one arrives, so the overlay and its windows do not flash "Loading".
+				ListState shown = listState;
 				refresh();
+				if (shown == ListState.LOADED) {
+					listState = ListState.LOADED;
+				}
 			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ThumbnailFailedPayload.TYPE, (payload, context) -> {
@@ -155,7 +175,8 @@ public final class BuildBrowser {
 	 * Asks the server for the builds again once it next sends the placements, which it does after a command changes a
 	 * build, for a command sent just before. Asking straight away could be answered before the command has run: the
 	 * server takes commands and the overlay's requests from separate queues. A command that fails and changes nothing
-	 * may send nothing, and then the list stays as it is, which is still right.
+	 * may send nothing, and then the list stays as it is, which is still right. A list already shown stays
+	 * {@link ListState#LOADED} meanwhile, so the overlay keeps it on screen until the new one replaces it.
 	 */
 	public static void refreshAfterCommand() {
 		refreshOnSync = true;
@@ -238,7 +259,7 @@ public final class BuildBrowser {
 	}
 
 	private static Thumbnail.Key key(BuildSummary build, BuildSummary.Version version) {
-		return new Thumbnail.Key(build.name(), version.version(), version.extent());
+		return new Thumbnail.Key(build.name(), version.version(), version.extent(), version.saved());
 	}
 
 	private static void list(BuildListPayload payload) {
@@ -305,32 +326,80 @@ public final class BuildBrowser {
 		int started = generation;
 		BuildBox grid = thumbnail.grid();
 		int scale = thumbnail.scale();
+		Int2ObjectMap<CompoundTag> data = thumbnail.takeData();
 		if (grid == null) {
 			thumbnail.fail(Thumbnail.FAILED, true);
 			return;
 		}
 
 		MESHER.execute(() -> {
+			// A version with more faces than a mesh may hold is drawn coarser, cubes of 2, 4 and so on of its blocks a
+			// side each drawn as one block, as the copy being placed is: in a cell a few dozen pixels across it looks
+			// the same.
+			BuildBox meshed = grid;
+			BlockState[] cells = blocks;
+			Int2ObjectMap<CompoundTag> cellData = data;
+			byte[] cellMarks = marks;
+			int factor = 1;
 			ThumbnailMesher.Result result;
-			try {
-				result = ThumbnailMesher.mesh(grid, blocks, marks, context);
-			} catch (ThumbnailMesher.TooDetailedException e) {
-				MCVCS.LOGGER.warn("Not previewing '{}' v{}: more than {} vertices", thumbnail.key().build(), thumbnail.key().version(), ThumbnailMesher.MAX_VERTICES);
-				client.execute(() -> thumbnail.fail(e.getMessage(), false));
-				return;
-			} catch (RuntimeException e) {
-				MCVCS.LOGGER.error("Failed to build the preview of '{}' v{}", thumbnail.key().build(), thumbnail.key().version(), e);
-				client.execute(() -> thumbnail.fail(Thumbnail.FAILED, true));
-				return;
-			}
-			client.execute(() -> {
-				if (generation != started || !wanted(thumbnail)) {
-					result.free();
+			while (true) {
+				try {
+					result = ThumbnailMesher.mesh(meshed, cells, cellData, cellMarks, context);
+					break;
+				} catch (ThumbnailMesher.TooDetailedException e) {
+					if (factor >= MAX_COARSENING || generation != started) {
+						MCVCS.LOGGER.warn("Not previewing '{}' v{}: more than {} vertices even at 1:{}", thumbnail.key().build(), thumbnail.key().version(),
+							ThumbnailMesher.MAX_VERTICES, scale * factor);
+						client.execute(() -> thumbnail.fail(e.getMessage(), false));
+						return;
+					}
+					MCVCS.LOGGER.info("The preview of '{}' v{} has more than {} vertices at 1:{}, drawing it coarser", thumbnail.key().build(),
+						thumbnail.key().version(), ThumbnailMesher.MAX_VERTICES, scale * factor);
+					cellMarks = cellMarks == null ? null : coarser(meshed, cellMarks);
+					cells = PreviewGrid.sample(new BoxSnapshot(meshed, cells, Int2ObjectMaps.emptyMap()), meshed, 2).blocks();
+					// Too small to make out on a coarser grid, see PreviewGrid#sample.
+					cellData = Int2ObjectMaps.emptyMap();
+					meshed = PreviewGrid.grid(meshed, 2);
+					factor *= 2;
+				} catch (RuntimeException e) {
+					MCVCS.LOGGER.error("Failed to build the preview of '{}' v{}", thumbnail.key().build(), thumbnail.key().version(), e);
+					client.execute(() -> thumbnail.fail(Thumbnail.FAILED, true));
 					return;
 				}
-				thumbnail.ready(ThumbnailMesh.upload(result, grid, scale));
+			}
+			ThumbnailMesher.Result done = result;
+			BuildBox doneGrid = meshed;
+			int doneScale = scale * factor;
+			client.execute(() -> {
+				if (generation != started || !wanted(thumbnail)) {
+					done.free();
+					return;
+				}
+				thumbnail.ready(ThumbnailMesh.upload(done, doneGrid, doneScale), doneGrid, doneScale);
 			});
 		});
+	}
+
+	/**
+	 * {@code marks}, one for every block of {@code grid}, for the grid of cubes of 2 of its blocks a side, see
+	 * {@link PreviewGrid#grid}: a cube takes the first mark in it.
+	 */
+	private static byte[] coarser(BuildBox grid, byte[] marks) {
+		BuildBox coarse = PreviewGrid.grid(grid, 2);
+		byte[] result = new byte[Math.toIntExact(coarse.volume())];
+		for (int x = 0; x < grid.sizeX(); x++) {
+			for (int y = 0; y < grid.sizeY(); y++) {
+				for (int z = 0; z < grid.sizeZ(); z++) {
+					int index = grid.index(x, y, z);
+					byte mark = index < marks.length ? marks[index] : 0;
+					int target = coarse.index(x / 2, y / 2, z / 2);
+					if (mark != 0 && result[target] == 0) {
+						result[target] = mark;
+					}
+				}
+			}
+		}
+		return result;
 	}
 
 	/** Drops the list and every preview, freeing their GPU memory. */

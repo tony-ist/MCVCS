@@ -32,12 +32,12 @@ public final class VcsCommandRename {
 		MinecraftServer server = source.getServer();
 		Optional<Build> found = BuildRegistry.find(server, buildName);
 		if (found.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)));
 			return 0;
 		}
 		Build build = found.get();
 		if (newName.equals(build.name())) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is already called that"));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" is already called that"));
 			return 0;
 		}
 		if (!VcsCommandCreate.isNameValid(source, newName)) {
@@ -46,7 +46,7 @@ public final class VcsCommandRename {
 		// The file system may not tell names apart by case, so neither does the check; only the build itself may match.
 		Optional<Build> taken = BuildRegistry.findIgnoringCase(server, newName).filter(other -> !other.name().equals(build.name()));
 		if (taken.isPresent()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(taken.get().name())).append(" already exists; choose another name"));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(taken.get().name())).append(" already exists; choose another name"));
 			return 0;
 		}
 
@@ -54,7 +54,7 @@ public final class VcsCommandRename {
 			BuildStorage.rename(build, newName);
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to rename build '{}' to '{}' for {}", buildName, newName, source.getTextName(), e);
-			source.sendFailure(Component.literal("Failed to rename build: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to rename build: " + e.getMessage()));
 			// Part of the rename may have happened, so the clients must hear what is on disk now.
 			BuildSync.broadcast(server);
 			return 0;
@@ -63,7 +63,7 @@ public final class VcsCommandRename {
 		// Every client's list, labels and possibly its selection carry the old name.
 		BuildSync.broadcast(server);
 
-		source.sendSuccess(() -> Component.literal("Renamed build ").append(VcsMessages.name(buildName)).append(" to ").append(VcsMessages.name(newName)), false);
+		VcsMessages.success(source, () -> Component.literal("Renamed build ").append(VcsMessages.name(buildName)).append(" to ").append(VcsMessages.name(newName)));
 		return 1;
 	}
 }

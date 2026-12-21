@@ -17,6 +17,8 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.PreparedRenderType;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -34,7 +36,8 @@ import tony.mcvcs.build.BuildBox;
  * Lives until the client leaves the server, see {@link BuildBrowser}; only ever touched from the render thread.
  */
 public final class ThumbnailMesh implements AutoCloseable {
-	private record Layer(RenderPipeline pipeline, boolean textured, boolean translucent, GpuBuffer vertices, int indexCount) {
+	/** {@code setup} says which texture it is drawn with; null for the block atlas. */
+	private record Layer(RenderPipeline pipeline, @Nullable RenderSetup setup, boolean textured, boolean translucent, GpuBuffer vertices, int indexCount) {
 	}
 
 	private final List<Layer> layers;
@@ -52,17 +55,27 @@ public final class ThumbnailMesh implements AutoCloseable {
 
 	/**
 	 * Puts {@code result}, meshed from {@code grid} at {@code scale}, on the GPU and frees the memory it was built in.
+	 * Its block entities are drawn into layers of their own first: opaque ones with the blocks' and translucent ones, such
+	 * as the text of signs, before the blocks', so it shows through glass in front of it.
 	 */
 	public static ThumbnailMesh upload(ThumbnailMesher.Result result, BuildBox grid, int scale) {
 		GpuDevice device = RenderSystem.getDevice();
 		List<Layer> layers = new ArrayList<>();
+		ThumbnailMesher.Result entities = new ThumbnailMesher.Result(BlockEntityMesher.mesh(result.blockEntities(), result.tint()), List.of(), -1);
 		try {
-			for (ThumbnailMesher.Layer layer : result.layers()) {
-				GpuBuffer vertices = device.createBuffer(layer::label, GpuBuffer.USAGE_VERTEX, layer.vertices());
-				layers.add(new Layer(layer.pipeline(), layer.textured(), layer.translucent(), vertices, layer.indexCount()));
+			for (boolean translucent : new boolean[] {false, true}) {
+				for (ThumbnailMesher.Result from : translucent ? List.of(entities, result) : List.of(result, entities)) {
+					for (ThumbnailMesher.Layer layer : from.layers()) {
+						if (layer.translucent() == translucent) {
+							GpuBuffer vertices = device.createBuffer(layer::label, GpuBuffer.USAGE_VERTEX, layer.vertices());
+							layers.add(new Layer(layer.pipeline(), layer.setup(), layer.textured(), translucent, vertices, layer.indexCount()));
+						}
+					}
+				}
 			}
 		} finally {
 			result.free();
+			entities.free();
 		}
 		return new ThumbnailMesh(List.copyOf(layers), new Vector3f(grid.sizeX(), grid.sizeY(), grid.sizeZ()), scale);
 	}
@@ -141,7 +154,13 @@ public final class ThumbnailMesh implements AutoCloseable {
 				}
 				pass.setUniform("DynamicTransforms", transforms);
 				if (layer.textured()) {
-					pass.setUniform("Sampler0", atlas, atlasSampler);
+					// Looked up every time, as the game does: reloading resources replaces the texture.
+					PreparedRenderType.Texture texture = layer.setup() == null ? null : texture(layer.setup());
+					if (texture == null) {
+						pass.setUniform("Sampler0", atlas, atlasSampler);
+					} else {
+						pass.setUniform("Sampler0", texture.textureView(), texture.sampler());
+					}
 					pass.setUniform("Sampler2", minecraft.gameRenderer.lightmap(), lightmapSampler);
 				}
 				pass.setVertexBuffer(0, layer.vertices().slice());
@@ -149,6 +168,18 @@ public final class ThumbnailMesh implements AutoCloseable {
 				pass.drawIndexed(layer.indexCount(), 1, 0, 0, 0);
 			}
 		}
+	}
+
+	/** The texture, and how it is sampled, that {@code setup} draws with, or null if it has none. */
+	static PreparedRenderType.@Nullable Texture texture(RenderSetup setup) {
+		Minecraft minecraft = Minecraft.getInstance();
+		for (PreparedRenderType.Texture texture : setup.prepareTextures(minecraft.getTextureManager(), RenderSystem.getSamplerCache(),
+			minecraft.gameRenderer.overlayTexture().getTextureView(), minecraft.gameRenderer.lightmap())) {
+			if (texture.name().equals("Sampler0")) {
+				return texture;
+			}
+		}
+		return null;
 	}
 
 	@Override

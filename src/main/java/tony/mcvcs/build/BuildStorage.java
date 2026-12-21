@@ -1,7 +1,7 @@
 package tony.mcvcs.build;
 
-import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -32,6 +32,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.UUIDUtil;
 
 import org.jspecify.annotations.Nullable;
+import tony.mcvcs.MCVCS;
 
 /**
  * Everything the mod keeps on disk, under {@code mcvcs/} in the game directory:
@@ -195,6 +196,33 @@ public final class BuildStorage {
 	}
 
 	/**
+	 * Records {@code build}, which has just lost the version after its newest one, see {@link Build#withoutLastVersion},
+	 * and removes that version's schematic. One that cannot be removed does no harm: nothing reads it any more, and the
+	 * next save overwrites it.
+	 */
+	public static void deleteLastVersion(Build build) throws IOException {
+		update(build);
+		Path file = schematicFile(build.name(), build.version() + 1);
+		try {
+			Files.deleteIfExists(file);
+		} catch (IOException e) {
+			MCVCS.LOGGER.warn("Failed to delete {}", file, e);
+		}
+	}
+
+	/**
+	 * When version {@code version} of the build called {@code name} was saved, in milliseconds, or 0 if that cannot be
+	 * told. Tells a version from an undone one that had the same number.
+	 */
+	public static long savedAt(String name, int version) {
+		try {
+			return Files.getLastModifiedTime(schematicFile(name, version)).toMillis();
+		} catch (IOException e) {
+			return 0;
+		}
+	}
+
+	/**
 	 * Removes the build called {@code name} from disk: its folder with every version in it, and every player's
 	 * selection of it in any world, so nothing is left pointing at the build. Nothing happens if there is no such folder.
 	 */
@@ -275,7 +303,10 @@ public final class BuildStorage {
 			throw new NoSuchFileException(file.toString());
 		}
 
-		try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+		// Taken into memory first, so the file is open only for a moment: schematics are read away from the server thread
+		// too, and Windows refuses to move a build's folder, as a rename does, while a file in it is open.
+		byte[] bytes = Files.readAllBytes(file);
+		try (InputStream in = new ByteArrayInputStream(bytes)) {
 			return SpongeSchematic.read(in);
 		} catch (RuntimeException e) {
 			// The data fixer and the NBT classes throw unchecked exceptions on malformed data.

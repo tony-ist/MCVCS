@@ -65,7 +65,7 @@ public class VcsCheckoutCommandGameTest extends VcsGameTest {
 	private static final List<Component> RECEIVED = new ArrayList<>();
 
 	static {
-		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(message); });
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(VcsTestSupport.withoutPrefix(message)); });
 	}
 
 	@Override
@@ -130,7 +130,7 @@ public class VcsCheckoutCommandGameTest extends VcsGameTest {
 
 			// v1 comes back block for block, barrel contents included, and the sand stays up: no block was updated.
 			List<Component> checkedOut = run(context, "vcs load 1");
-			assertOnlyMessage(checkedOut, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks); the latest is v2, run /vcs load latest to go back to it");
+			assertOnlyMessage(checkedOut, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks)");
 			context.waitTicks(FALL_TICKS);
 			assertNoPreviewOrDiff(context);
 			assertWorldBlock(singleplayer, gold, Blocks.GOLD_BLOCK);
@@ -168,7 +168,7 @@ public class VcsCheckoutCommandGameTest extends VcsGameTest {
 
 			// Without uncommitted changes -f changes nothing about the message.
 			List<Component> forcedClean = run(context, "vcs load 1 -f");
-			assertOnlyMessage(forcedClean, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks); the latest is v2, run /vcs load latest to go back to it");
+			assertOnlyMessage(forcedClean, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks)");
 			assertWorldBlock(singleplayer, gold, Blocks.GOLD_BLOCK);
 			assertMatches(context, BUILD_NAME, 1);
 			List<Component> backToLatest = run(context, "vcs load latest");
@@ -187,7 +187,7 @@ public class VcsCheckoutCommandGameTest extends VcsGameTest {
 			assertSuggestions(singleplayer, "vcs load ", List.of("-h", "latest", "1", "2", "3"));
 
 			List<Component> smaller = run(context, "vcs load 1");
-			assertOnlyMessage(smaller, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks); the latest is v3, run /vcs load latest to go back to it");
+			assertOnlyMessage(smaller, "Loaded " + LABEL + " v1 (3x3x3, 27 blocks)");
 			context.waitTicks(FALL_TICKS);
 			assertWorldBlock(singleplayer, corner, Blocks.AIR);
 			assertWorldBlock(singleplayer, max.offset(1, 0, 0), Blocks.AIR);

@@ -28,18 +28,23 @@ import tony.mcvcs.diff.ChangeKind;
  * draws it through walls all the same, for builds small enough to take it.
  * <p>
  * The shell is packed for the GPU on a worker thread and kept there as a {@link DiffMesh} until the diff goes or the
- * colors change, so a frame costs the same however many blocks changed. Drawn once the world's own render pass is done.
- * Only touched on the render thread, but for the packing.
+ * colors change, so a frame costs the same however many blocks changed. Drawn right after the see-through blocks,
+ * or at the very end of the world's drawing when on top. Only touched on the render thread, but for the packing.
  */
 public final class DiffHighlightRenderer {
 	/** Opacity of the faces relative to the outline, which is as opaque as {@link ClientConfig.Settings#changesOpacity} says. */
 	public static final float FILL_ALPHA = 0.3f;
 
 	private static @Nullable DiffMesh mesh;
-	/** The diff {@link #mesh} was packed from. */
-	private static @Nullable ClientDiff meshDiff;
-	/** The diff being packed, or last asked for, and its colors; anything else asks for a new mesh. */
-	private static @Nullable ClientDiff wanted;
+	/** The shell {@link #mesh} was packed from, and the session of its diff, see {@link ClientDiff#session}. */
+	private static DiffHighlights.@Nullable Shell meshShell;
+	private static long meshSession;
+	/** The next mesh on its way to the GPU, which takes over from {@link #mesh} once it is all up, and what it was packed from. */
+	private static DiffMesh.@Nullable Upload uploading;
+	private static DiffHighlights.@Nullable Shell uploadingShell;
+	private static long uploadingSession;
+	/** The shell being packed, or last asked for, and its colors; anything else asks for a new mesh. */
+	private static DiffHighlights.@Nullable Shell wanted;
 	private static int @Nullable [] wantedColors;
 	/** Bumped whenever another mesh is wanted, so one still being packed for what is no longer shown is dropped. */
 	private static int generation;
@@ -48,9 +53,11 @@ public final class DiffHighlightRenderer {
 	}
 
 	public static void register() {
-		// Right after the world's own render pass, while its depth is still there to hide the shell behind blocks:
-		// END_MAIN comes after the pass for always-on-top gizmos (the build labels among them), which clears that depth.
-		LevelRenderEvents.AFTER_RENDER_PASS.register(context -> draw(context, ClientConfig.settings().changesOnTop()));
+		// Right after the world's own render pass, since the mesh cannot open its own inside that one, and while its depth
+		// is still there to hide the shell behind blocks: END_MAIN comes after the pass for always-on-top gizmos (the build
+		// labels among them), which clears that depth.
+		LevelRenderEvents.AFTER_RENDER_PASS.register(context -> draw(context, false));
+		LevelRenderEvents.END_MAIN.register(context -> draw(context, true));
 		// GPU memory can only be freed on the render thread, which is the client thread.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			if (client.isSameThread()) {
@@ -69,7 +76,7 @@ public final class DiffHighlightRenderer {
 	/** Whether the shell of the active diff is on the GPU in the colors the settings ask for, so it is drawn as it should be. */
 	public static boolean drawn() {
 		ClientDiff diff = DiffManager.active();
-		return diff != null && mesh != null && meshDiff == diff && mesh.colored(colors());
+		return diff != null && mesh != null && meshShell == diff.shell() && mesh.colored(colors());
 	}
 
 	/** Draws the shell of the active diff, if it is in this dimension and drawn {@code onTop} or not as the settings say. */
@@ -77,9 +84,13 @@ public final class DiffHighlightRenderer {
 		Minecraft client = Minecraft.getInstance();
 		ClientDiff diff = DiffManager.active();
 		follow(diff);
+		if (!onTop) {
+			stepUpload();
+		}
 		ClientConfig.Settings settings = ClientConfig.settings();
 		DiffMesh shown = mesh;
-		if (settings.changesOnTop() != onTop || diff == null || shown == null || meshDiff != diff || client.level == null
+		// A live update keeps drawing the mesh of the diff before it until its own is packed, so nothing flickers.
+		if (settings.changesOnTop() != onTop || diff == null || shown == null || meshShell == null || meshSession != diff.session() || client.level == null
 			|| !diff.dimension().equals(client.level.dimension())) {
 			return;
 		}
@@ -97,29 +108,31 @@ public final class DiffHighlightRenderer {
 
 	/**
 	 * Packs the shell of {@code diff} if no mesh is packed or being packed for it in the colors the settings ask for,
-	 * and drops the mesh of a diff that is gone. New colors keep the mesh until the new one is done; another diff drops
-	 * it at once.
+	 * and drops the mesh of a diff that is gone. New colors, or a live update of the same diff, keep the mesh until the
+	 * new one is done; another diff drops it at once.
 	 */
 	private static void follow(@Nullable ClientDiff diff) {
 		if (diff == null) {
-			if (wanted != null || mesh != null) {
+			if (wanted != null || mesh != null || uploading != null) {
 				drop();
 			}
 			return;
 		}
+		DiffHighlights.Shell shell = diff.shell();
 		int[] colors = colors();
-		if (wanted == diff && Arrays.equals(wantedColors, colors)) {
+		if (wanted == shell && Arrays.equals(wantedColors, colors)) {
 			return;
 		}
-		if (meshDiff != diff || wanted != diff) {
+		if (mesh != null && meshSession != diff.session()) {
 			drop();
 		}
 
 		generation++;
-		wanted = diff;
+		wanted = shell;
 		wantedColors = colors;
-		if (mesh != null && meshDiff == diff && mesh.colored(colors)) {
+		if (mesh != null && meshShell == shell && mesh.colored(colors)) {
 			// Back to the colors the mesh it has was packed in.
+			cancelUpload();
 			return;
 		}
 
@@ -131,7 +144,7 @@ public final class DiffHighlightRenderer {
 			}
 			DiffMesh.Packed packed;
 			try {
-				packed = DiffMesh.pack(diff.shell(), diff.diff().box().min(), colors);
+				packed = DiffMesh.pack(shell, diff.diff().box().min(), colors);
 			} catch (RuntimeException e) {
 				MCVCS.LOGGER.error("Failed to pack the changes of '{}' v{} for drawing", diff.name(), diff.version(), e);
 				return;
@@ -141,13 +154,41 @@ public final class DiffHighlightRenderer {
 					packed.free();
 					return;
 				}
-				if (mesh != null) {
-					mesh.close();
-				}
-				mesh = DiffMesh.upload(packed);
-				meshDiff = diff;
+				cancelUpload();
+				uploading = DiffMesh.upload(packed);
+				uploadingShell = shell;
+				uploadingSession = diff.session();
+				stepUpload();
 			});
 		});
+	}
+
+	/** Puts the next few pieces of the mesh on its way on the GPU, and swaps it in for the one drawn once it is all up. */
+	private static void stepUpload() {
+		if (uploading == null) {
+			return;
+		}
+		DiffMesh done = uploading.step();
+		if (done == null) {
+			return;
+		}
+		if (mesh != null) {
+			mesh.close();
+		}
+		mesh = done;
+		meshShell = uploadingShell;
+		meshSession = uploadingSession;
+		uploading = null;
+		uploadingShell = null;
+	}
+
+	/** Gives up the mesh on its way to the GPU, if any. */
+	private static void cancelUpload() {
+		if (uploading != null) {
+			uploading.close();
+			uploading = null;
+			uploadingShell = null;
+		}
 	}
 
 	/** The colors (RGB) the settings highlight each kind of change in, by ordinal. */
@@ -165,7 +206,8 @@ public final class DiffHighlightRenderer {
 		generation++;
 		wanted = null;
 		wantedColors = null;
-		meshDiff = null;
+		meshShell = null;
+		cancelUpload();
 		if (mesh != null) {
 			mesh.close();
 			mesh = null;

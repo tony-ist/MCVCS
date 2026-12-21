@@ -12,6 +12,8 @@
 
 Applies to everything a player sees: the overlay, chat messages, action bar, hints, command help, key binds, settings and README.
 
+Players use the mod mainly through the overlay and hardly ever type commands. Point them to overlay buttons and keys first, not commands.
+
 - Write for a player who knows nothing about the mod and only wants their goal done. Say exactly what to do next ("Hit any block of your build", "Select a build first: hover it here and click Select").
 - Keep it short. No technical details: no schematics, file paths, block updates, heads, build space or origins.
 - Use these words only: **build**, **version**, **copy** (one appearance of a build in the world), **save**, **load**, **changes**, **label**, **select**, **hit** (a block). Never placement, commit, checkout, diff, tag, punch, uncommitted or modified blocks; say "unsaved changes". Code and `build.json` keep the internal names.

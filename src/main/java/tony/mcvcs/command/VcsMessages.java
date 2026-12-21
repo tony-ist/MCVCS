@@ -1,6 +1,9 @@
 package tony.mcvcs.command;
 
+import java.util.function.Supplier;
+
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -10,7 +13,28 @@ import tony.mcvcs.network.ChatButtons;
 
 /** Chat text more than one {@code /vcs} command puts together the same way. */
 final class VcsMessages {
+	/** The mod's name as it heads every chat message, between square brackets. */
+	private static final String MOD_NAME = "MCVCS";
+
 	private VcsMessages() {
+	}
+
+	/** Sends {@code message} to chat after the mod's name; commands reply with this rather than {@code sendSuccess}. */
+	static void success(CommandSourceStack source, Supplier<Component> message) {
+		source.sendSuccess(() -> prefixed(message.get()), false);
+	}
+
+	/** Sends {@code message} to chat in red after the mod's name; commands refuse with this rather than {@code sendFailure}. */
+	static void failure(CommandSourceStack source, Component message) {
+		source.sendFailure(prefixed(message));
+	}
+
+	/** {@code [MCVCS] } in front of {@code message}: the name in gold, the brackets white even when the message is red. */
+	private static MutableComponent prefixed(Component message) {
+		MutableComponent prefix = Component.literal("[").withStyle(ChatFormatting.WHITE)
+			.append(Component.literal(MOD_NAME).withStyle(ChatFormatting.GOLD))
+			.append("] ");
+		return Component.empty().append(prefix).append(message);
 	}
 
 	/** A build's name as it appears in chat: light blue, so it stands out without quotes around it. */
@@ -21,6 +45,19 @@ final class VcsMessages {
 	/** A placement as it appears in chat: its build and its own name, light blue, e.g. {@code tower/testrig}. */
 	static MutableComponent placement(BuildPlacement placement) {
 		return name(placement.label());
+	}
+
+	/**
+	 * The mod's key {@code key.mcvcs.<name>} in green, named by the player's own client, so it follows however they
+	 * bound it. Only for replies to players with the mod: a client without it does not know the key.
+	 */
+	static MutableComponent key(String name) {
+		return Component.keybind("key.mcvcs." + name).withStyle(ChatFormatting.GREEN);
+	}
+
+	/** E.g. {@code press B and click Hide changes}, for replies to the overlay: the key that opens it and {@code button} in it. */
+	static MutableComponent clickInOverlay(String button) {
+		return Component.literal("press ").append(key("open_builds")).append(" and click " + button);
 	}
 
 	/** What a command that needs a selected placement says when there is none. */
@@ -53,12 +90,13 @@ final class VcsMessages {
 	}
 
 	/**
-	 * A line of yellow {@code =} with {@code title} in the middle, as wide as the chat, the way WorldEdit heads its
-	 * {@code //help} box. The server cannot measure text, so the width comes from {@link #textWidth}.
+	 * A line of yellow {@code =} with {@code title} in the middle, as wide as the chat leaves after the mod's name, the
+	 * way WorldEdit heads its {@code //help} box. The server cannot measure text, so the width comes from
+	 * {@link #textWidth}.
 	 */
 	static MutableComponent header(String title) {
 		String middle = " " + title + " ";
-		int sideWidth = Math.max(0, (CHAT_WIDTH - textWidth(middle)) / 2);
+		int sideWidth = Math.max(0, (CHAT_WIDTH - textWidth("[" + MOD_NAME + "] ") - textWidth(middle)) / 2);
 		String side = "=".repeat(sideWidth / textWidth("="));
 		return Component.literal(side).withStyle(ChatFormatting.YELLOW)
 			.append(Component.literal(middle).withStyle(ChatFormatting.WHITE))

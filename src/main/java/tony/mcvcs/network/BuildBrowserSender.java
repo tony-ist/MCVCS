@@ -38,18 +38,24 @@ import tony.mcvcs.command.VcsCommand;
  * <p>
  * Both answer only players who may run {@code /vcs}, since the blocks of every build are as much the mod's data as
  * the commands are. A big version is sent as a coarser grid of itself, see {@link PreviewGrid}. Reading a schematic and cutting it into slices can take a while for a big build, so it is done on
- * a thread of its own, one request after another: a version's schematic is never rewritten once saved, so nothing on
- * the server thread can change it underneath. Payloads may be sent from any thread.
+ * a thread of its own, one request after another: a version's schematic is never rewritten while the build has it, so nothing on
+ * the server thread can change it underneath; one deleted meanwhile fails the preview. Payloads may be sent from any thread.
  */
 public final class BuildBrowserSender {
 	/** Reads schematics for previews one at a time, in the order they were asked for, away from the server thread. */
-	private static final ExecutorService READER = Executors.newSingleThreadExecutor(runnable -> {
-		Thread thread = new Thread(runnable, "MCVCS preview reader");
-		thread.setDaemon(true);
-		return thread;
-	});
+	private static final ExecutorService READER = singleThread("MCVCS preview reader");
+	/** Counts modified blocks, one request at a time; apart from {@link #READER} so a count does not wait behind every preview. */
+	private static final ExecutorService COUNTER = singleThread("MCVCS change counter");
 
 	private BuildBrowserSender() {
+	}
+
+	private static ExecutorService singleThread(String name) {
+		return Executors.newSingleThreadExecutor(runnable -> {
+			Thread thread = new Thread(runnable, name);
+			thread.setDaemon(true);
+			return thread;
+		});
 	}
 
 	/** Registers the payload types and the receivers; must run on both sides, so it belongs in the main entrypoint. */
@@ -59,6 +65,7 @@ public final class BuildBrowserSender {
 		PayloadTypeRegistry.clientboundPlay().register(BuildListPayload.TYPE, BuildListPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailBeginPayload.TYPE, ThumbnailBeginPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailBlocksPayload.TYPE, ThumbnailBlocksPayload.STREAM_CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ThumbnailDataPayload.TYPE, ThumbnailDataPayload.STREAM_CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ThumbnailFailedPayload.TYPE, ThumbnailFailedPayload.STREAM_CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(BuildListRequestPayload.TYPE, (payload, context) -> sendList(context.player()));
@@ -120,14 +127,26 @@ public final class BuildBrowserSender {
 				sendMarks(player, name, marks);
 
 				BoxSnapshot sampled = PreviewGrid.sample(now, box, scale);
-				ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, box, scale));
-				PreviewSender.slices(sampled, (offset, palette, indices, last) ->
-					ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
+				stream(player, name, version, box, scale, sampled);
 			} catch (RuntimeException e) {
 				MCVCS.LOGGER.error("Failed to send the commit preview of '{}' to {}", placement.label(), player.getGameProfile().name(), e);
 				ServerPlayNetworking.send(player, new ThumbnailFailedPayload(name, version, "Couldn't show preview"));
 			}
 		});
+	}
+
+	/**
+	 * Sends {@code sampled}, the blocks of version {@code version} of the build called {@code name} on their preview grid,
+	 * announced first and with what can be seen of its block entities ahead of the blocks, since the last of those
+	 * completes the preview.
+	 */
+	private static void stream(ServerPlayer player, String name, int version, BuildBox extent, int scale, BoxSnapshot sampled) {
+		ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, extent, scale));
+		if (ServerPlayNetworking.canSend(player, ThumbnailDataPayload.TYPE)) {
+			VisibleData.slices(sampled, player.registryAccess(), data -> ServerPlayNetworking.send(player, new ThumbnailDataPayload(name, version, data)));
+		}
+		PreviewSender.slices(sampled, (offset, palette, indices, last) ->
+			ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
 	}
 
 	/** Sends every marked block of {@code marks} as {@link CommitChangesPayload}s. */
@@ -149,7 +168,8 @@ public final class BuildBrowserSender {
 
 	/**
 	 * Tells {@code player} how many blocks of their selected placement differ from the version it holds, the same count
-	 * {@code /vcs load} refuses over. Worked out on the server thread, since it reads the world.
+	 * {@code /vcs load} refuses over. The box is copied on the server thread, since it reads the world; the version is
+	 * read and compared on {@link #COUNTER}.
 	 */
 	private static void sendStatus(ServerPlayer player) {
 		Optional<BuildPlacement> selected = allowed(player) ? BuildRegistry.selected(player) : Optional.empty();
@@ -159,18 +179,33 @@ public final class BuildBrowserSender {
 		}
 		BuildPlacement placement = selected.get();
 		ServerLevel level = player.level().getServer().getLevel(placement.dimension());
-		int modified = PlacementStatusPayload.UNKNOWN;
-		if (level != null) {
-			try {
-				BuildBox box = placement.box();
-				modified = BuildDiff.between(
-					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()),
-					BoxSnapshot.ofLevel(box, level)).size();
-			} catch (IOException | RuntimeException e) {
-				MCVCS.LOGGER.error("Failed to count the modified blocks of '{}' for {}", placement.label(), player.getGameProfile().name(), e);
-			}
+		if (level == null) {
+			ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), PlacementStatusPayload.UNKNOWN));
+			return;
 		}
-		ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), modified));
+		BuildBox box = placement.box();
+		BoxSnapshot now;
+		try {
+			now = BoxSnapshot.ofLevel(box, level);
+		} catch (RuntimeException e) {
+			sendStatusFailed(player, placement, e);
+			return;
+		}
+		COUNTER.execute(() -> {
+			try {
+				int modified = BuildDiff.between(
+					BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(placement.build().name(), placement.head()), box, placement.orientation()), now).size();
+				ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), modified));
+			} catch (IOException | RuntimeException e) {
+				sendStatusFailed(player, placement, e);
+			}
+		});
+	}
+
+	/** Logs why the modified blocks of {@code placement} could not be counted and tells {@code player} the count is unknown. */
+	private static void sendStatusFailed(ServerPlayer player, BuildPlacement placement, Exception reason) {
+		MCVCS.LOGGER.error("Failed to count the modified blocks of '{}' for {}", placement.label(), player.getGameProfile().name(), reason);
+		ServerPlayNetworking.send(player, new PlacementStatusPayload(placement.label(), PlacementStatusPayload.UNKNOWN));
 	}
 
 	/** Whether {@code player} may browse builds: the same permission {@code /vcs} needs. */
@@ -185,7 +220,7 @@ public final class BuildBrowserSender {
 			return;
 		}
 		MinecraftServer server = player.level().getServer();
-		List<BuildSummary> builds = BuildRegistry.all(server).stream().map(BuildSummary::of).toList();
+		List<BuildSummary> builds = BuildRegistry.all(server).stream().map(build -> BuildSummary.of(build, player)).toList();
 		ServerPlayNetworking.send(player, new BuildListPayload(true, builds));
 	}
 
@@ -216,9 +251,7 @@ public final class BuildBrowserSender {
 			try {
 				Schematic schematic = BuildStorage.readSchematic(name, version);
 				BoxSnapshot snapshot = PreviewGrid.sample(schematic, extent, scale);
-				ServerPlayNetworking.send(player, new ThumbnailBeginPayload(name, version, extent, scale));
-				PreviewSender.slices(snapshot, (offset, palette, indices, last) ->
-					ServerPlayNetworking.send(player, new ThumbnailBlocksPayload(name, version, offset, palette, indices, last)));
+				stream(player, name, version, extent, scale, snapshot);
 			} catch (NoSuchFileException e) {
 				ServerPlayNetworking.send(player, new ThumbnailFailedPayload(name, version, "Couldn't show preview"));
 			} catch (IOException | RuntimeException e) {

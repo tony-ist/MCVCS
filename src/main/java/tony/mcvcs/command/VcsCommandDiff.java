@@ -6,12 +6,12 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.Build;
@@ -24,6 +24,8 @@ import tony.mcvcs.diff.BuildDiff;
 import tony.mcvcs.diff.ChangeKind;
 import tony.mcvcs.network.ChatButtons;
 import tony.mcvcs.network.DiffSender;
+import tony.mcvcs.network.LiveDiffSender;
+import tony.mcvcs.network.OverlayCommands;
 
 /**
  * {@code /vcs changes [version | tag]}: compares the blocks currently inside the selected placement's box with that version,
@@ -40,7 +42,7 @@ import tony.mcvcs.network.DiffSender;
 public final class VcsCommandDiff {
 	static final VcsHelp HELP = new VcsHelp("changes", "/vcs changes [version | label | off]",
 		"highlight what changed in the selected build",
-		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, yellow for changed. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
+		"Highlights the blocks that differ from that version, given by number or label, or from the version you last saved or loaded: green for added, red for removed, blue for changed. They update as you build. Highlights need MCVCS on your client. `/vcs changes off` hides them.");
 
 	private VcsCommandDiff() {
 	}
@@ -56,7 +58,7 @@ public final class VcsCommandDiff {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 
@@ -69,46 +71,61 @@ public final class VcsCommandDiff {
 		int against = resolved.get();
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
 		BuildBox box = placement.viewBoxOf(against);
 		BuildBox covered = placement.boxOf(against);
 
+		BoxSnapshot from;
 		BuildDiff diff;
 		try {
 			// The version is the old side and the world the new one, so "added" reads as "built since that version".
-			diff = BuildDiff.between(BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered, placement.orientation()), BoxSnapshot.ofLevel(box, level));
+			from = BoxSnapshot.ofSchematic(box, BuildStorage.readSchematic(build.name(), against), covered, placement.orientation());
+			diff = BuildDiff.between(from, BoxSnapshot.ofLevel(box, level));
 		} catch (NoSuchFileException e) {
-			source.sendFailure(VcsMessages.missingVersion(build.name(), against));
+			VcsMessages.failure(source, VcsMessages.missingVersion(build.name(), against));
 			return 0;
 		} catch (IOException | IllegalArgumentException e) {
 			MCVCS.LOGGER.error("Failed to diff '{}' against v{} for {}", placement.label(), against, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to load v" + against + ": " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to load v" + against + ": " + e.getMessage()));
 			return 0;
 		}
 
 		boolean highlight = DiffSender.canSend(player);
+		if (diff.isEmpty() && highlight && LiveDiffSender.wanted(player)) {
+			// Nothing to highlight yet, but whatever is built from now on shows up as it happens.
+			DiffSender.send(player, placement, against, from, diff);
+			VcsMessages.success(source, () -> Component.empty().append(VcsMessages.placement(placement)).append(" has no changes since v" + against
+				+ "; new changes will be highlighted as you build. To stop, ").append(howToHide(source)));
+			return 0;
+		}
 		if (diff.isEmpty()) {
 			// Nothing to highlight, and a stale highlight of an earlier diff would be misleading next to this message.
 			if (highlight) {
 				DiffSender.clear(player);
 			}
-			source.sendSuccess(() -> Component.empty().append(VcsMessages.placement(placement)).append(" has no changes since v" + against), false);
+			VcsMessages.success(source, () -> Component.empty().append(VcsMessages.placement(placement)).append(" has no changes since v" + against));
 			return 0;
 		}
 
 		if (highlight) {
-			DiffSender.send(player, placement, against, diff);
+			DiffSender.send(player, placement, against, from, diff);
 		}
-		source.sendSuccess(() -> {
+		VcsMessages.success(source, () -> {
 			MutableComponent summary = diffSummary(placement, against, diff);
 			return highlight
-				? summary.append("; run ").append(ChatButtons.command("/vcs changes off")).append(" to hide them")
+				? summary.append(". To hide them, ").append(howToHide(source))
 				: summary.append("; install MCVCS on your client to see them highlighted");
-		}, false);
+		});
 		return diff.size();
+	}
+
+	/** How to take the highlight off: the overlay's button, or the command if this one was typed. */
+	private static MutableComponent howToHide(CommandSourceStack source) {
+		return OverlayCommands.fromOverlay(source) ? VcsMessages.clickInOverlay("Hide changes")
+			: Component.literal("run ").append(ChatButtons.command("/vcs changes off"));
 	}
 
 	/** E.g. {@code tower/main has 5 changed blocks since v2 (2 added, 1 removed, 2 changed)}. */
@@ -123,12 +140,12 @@ public final class VcsCommandDiff {
 	static int off(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
 		if (!DiffSender.canSend(player)) {
-			source.sendFailure(Component.literal("Your client doesn't have MCVCS, so it can't highlight changes"));
+			VcsMessages.failure(source, Component.literal("Your client doesn't have MCVCS, so it can't highlight changes"));
 			return 0;
 		}
 
 		DiffSender.clear(player);
-		source.sendSuccess(() -> Component.literal("Changes hidden"), false);
+		VcsMessages.success(source, () -> Component.literal("Changes hidden"));
 		return 1;
 	}
 }

@@ -4,10 +4,12 @@ import java.util.List;
 
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerPlayer;
 
 import io.netty.buffer.ByteBuf;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.BuildBox;
+import tony.mcvcs.build.BuildStorage;
 
 /**
  * What the builds overlay shows of one build before its previews have arrived: its name and every committed version
@@ -20,13 +22,15 @@ import tony.mcvcs.build.BuildBox;
  * @param versions    every version from 1 up, oldest first; never empty
  * @param placements  how many placements the build has in this world
  * @param otherWorlds every other world the build has a placement in, sorted
+ * @param mine        whether the player the summary is sent to created the build; false if nobody knows who did
  */
-public record BuildSummary(String name, List<Version> versions, int placements, List<String> otherWorlds) {
+public record BuildSummary(String name, List<Version> versions, int placements, List<String> otherWorlds, boolean mine) {
 	public static final StreamCodec<ByteBuf, BuildSummary> STREAM_CODEC = StreamCodec.composite(
 		ByteBufCodecs.STRING_UTF8, BuildSummary::name,
 		Version.STREAM_CODEC.apply(ByteBufCodecs.list()), BuildSummary::versions,
 		ByteBufCodecs.VAR_INT, BuildSummary::placements,
 		ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), BuildSummary::otherWorlds,
+		ByteBufCodecs.BOOL, BuildSummary::mine,
 		BuildSummary::new
 	);
 
@@ -38,12 +42,13 @@ public record BuildSummary(String name, List<Version> versions, int placements, 
 		}
 	}
 
-	/** The summary of {@code build} with all its versions. */
-	public static BuildSummary of(Build build) {
+	/** The summary of {@code build} with all its versions, as {@code player} is to see it. */
+	public static BuildSummary of(Build build, ServerPlayer player) {
 		List<Version> versions = build.versionNumbers().stream()
-			.map(version -> new Version(version, build.tagsOf(version), build.extent(version)))
+			.map(version -> new Version(version, build.tagsOf(version), build.extent(version), BuildStorage.savedAt(build.name(), version)))
 			.toList();
-		return new BuildSummary(build.name(), versions, build.placements().size(), List.copyOf(build.placementsInOtherWorlds().keySet()));
+		return new BuildSummary(build.name(), versions, build.placements().size(), List.copyOf(build.placementsInOtherWorlds().keySet()),
+			build.author().filter(author -> author.is(player)).isPresent());
 	}
 
 	/** The newest committed version. */
@@ -77,12 +82,14 @@ public record BuildSummary(String name, List<Version> versions, int placements, 
 	 * @param version the version number
 	 * @param tags    its tags, sorted; empty if it has none
 	 * @param extent  its extent in build space
+	 * @param saved   when it was saved, see {@link BuildStorage#savedAt}
 	 */
-	public record Version(int version, List<String> tags, BuildBox extent) {
+	public record Version(int version, List<String> tags, BuildBox extent, long saved) {
 		public static final StreamCodec<ByteBuf, Version> STREAM_CODEC = StreamCodec.composite(
 			ByteBufCodecs.VAR_INT, Version::version,
 			ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()), Version::tags,
 			BuildBox.STREAM_CODEC, Version::extent,
+			ByteBufCodecs.VAR_LONG, Version::saved,
 			Version::new
 		);
 

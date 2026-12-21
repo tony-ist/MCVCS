@@ -19,6 +19,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.loader.api.FabricLoader;
 
 import tony.mcvcs.client.config.ClientConfig;
 import tony.mcvcs.client.preview.ClientPreview;
@@ -101,12 +102,14 @@ public class VcsPreviewCommandGameTest extends VcsGameTest {
 			assertPreviewBlock(preview, gold, Blocks.DIAMOND_BLOCK);
 			assertPreviewBlock(preview, hole, Blocks.DIAMOND_BLOCK);
 			singleplayer.getConnection().waitForChunksRender();
-			context.takeScreenshot("mcvcs-vcs-preview-v2");
+			context.waitTicks(2);
+			screenshotLastFrame(context, "mcvcs-vcs-preview-v2");
 
 			runCommand(context, "vcs preview off");
 			assertNoPreview(context);
 			singleplayer.getConnection().waitForChunksRender();
-			context.takeScreenshot("mcvcs-vcs-preview-off");
+			context.waitTicks(2);
+			screenshotLastFrame(context, "mcvcs-vcs-preview-off");
 
 			floatingMin = buildInEmptyAir(context, singleplayer);
 		}
@@ -140,7 +143,7 @@ public class VcsPreviewCommandGameTest extends VcsGameTest {
 	 * A preview standing where the world holds only air is drawn, not silently skipped.
 	 * <p>
 	 * The renderer never meshes a chunk section that is all air in the real world, so without
-	 * {@code ClientChunkCacheMixin} such a preview produces no geometry however correct its blocks are.
+	 * {@code SectionOcclusionGraphMixin} such a preview produces no geometry however correct its blocks are.
 	 */
 	private static void previewInEmptyAir(ClientGameTestContext context, TestSingleplayerContext singleplayer, BlockPos min) {
 		runCommand(context, "vcs select " + FLOATING_NAME);
@@ -149,7 +152,12 @@ public class VcsPreviewCommandGameTest extends VcsGameTest {
 
 		lookAt(context, min, min.offset(1, 1, 1));
 		singleplayer.getConnection().waitForChunksRender();
-		context.takeScreenshot("mcvcs-vcs-preview-empty-air");
+		context.waitTicks(2);
+		screenshotLastFrame(context, "mcvcs-vcs-preview-empty-air");
+		// Sodium replaces the renderer this looks into; under it the screenshot above is the check.
+		if (FabricLoader.getInstance().isModLoaded("sodium")) {
+			return;
+		}
 		if (!context.computeOnClient(client -> sectionHasGeometry(client, min))) {
 			throw new AssertionError("Expected the preview at " + min + " to be drawn, but its chunk section has no geometry");
 		}

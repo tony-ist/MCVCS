@@ -9,7 +9,6 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -17,6 +16,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.build.ClientPlacements;
 
@@ -191,17 +191,13 @@ public final class PlacementPickerScreen extends Screen {
 		return false;
 	}
 
-	/** Closes the window and the overlay and runs the command for {@code placement}, as if typed. */
+	/** Closes the window and the overlay and runs the commands for {@code placement}. */
 	private void run(ClientPlacement placement) {
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (minecraft != null) {
 			minecraft.gui.setScreen(null);
 		}
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			for (String command : action.commands(build, placement.placement())) {
-				player.connection.sendCommand(command);
-			}
+		for (String command : action.commands(build, placement.placement())) {
+			OverlayCommandSender.run(command);
 		}
 	}
 

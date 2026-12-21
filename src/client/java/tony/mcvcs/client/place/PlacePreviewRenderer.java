@@ -108,7 +108,7 @@ public final class PlacePreviewRenderer {
 
 	/** What floats above the copy: what it would be called and at which version, and why it cannot be placed. */
 	private static String label(PlacePreview preview, @Nullable Status status, boolean placeable) {
-		String label = preview.name() + " v" + preview.version() + " (PLACING)";
+		String label = preview.name() + " v" + preview.version() + (preview.paste() ? " (PASTING)" : " (PLACING)");
 		String reason = placeable || status == null ? null : status.reason();
 		return reason == null ? label : label + " - " + reason;
 	}

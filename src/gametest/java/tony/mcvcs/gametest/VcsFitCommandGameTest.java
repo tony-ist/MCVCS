@@ -53,7 +53,7 @@ public class VcsFitCommandGameTest extends VcsGameTest {
 	private static final List<Component> RECEIVED = new ArrayList<>();
 
 	static {
-		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(message); });
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> { if (!overlay) RECEIVED.add(VcsTestSupport.withoutPrefix(message)); });
 	}
 
 	@Override
@@ -105,9 +105,12 @@ public class VcsFitCommandGameTest extends VcsGameTest {
 			// The box and its latest schematic agree, so a diff against v2 has nothing to show.
 			runCommand(context, "vcs changes");
 			context.waitTicks(5);
-			if (context.computeOnClient(client -> DiffManager.active()) != null) {
+			// With live changes on, an empty highlight waits for new changes; it must hold none.
+			if (context.computeOnClient(client -> DiffManager.active() != null && !DiffManager.active().diff().isEmpty())) {
 				throw new AssertionError("Expected the world to match v2 right after expanding");
 			}
+			runCommand(context, "vcs changes off");
+			context.waitFor(client -> DiffManager.active() == null);
 
 			lookAt(context, west, beyond);
 			screenshotLastFrame(context, "mcvcs-vcs-fit");

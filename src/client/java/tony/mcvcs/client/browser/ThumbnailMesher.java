@@ -23,9 +23,11 @@ import net.minecraft.client.renderer.block.BlockQuadOutput;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
 import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.ColorResolver;
@@ -39,6 +41,7 @@ import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
 import tony.mcvcs.diff.ChangeKind;
@@ -46,8 +49,8 @@ import tony.mcvcs.diff.ChangeKind;
 /**
  * Turns the blocks of a version into the vertices of its preview, the same way the game meshes a chunk section: each
  * block's model is tessellated with faces between neighbouring solid blocks left out, shaded by face direction and
- * ambient occlusion, and sorted into the solid, cutout and translucent layers. Only block models are drawn; block
- * entities such as chests and signs, and fluids, are left out.
+ * ambient occlusion, and sorted into the solid, cutout and translucent layers. Blocks the game draws with a renderer of
+ * their own, such as chests and signs, are only collected here, see {@link BlockEntityMesher}; fluids are left out.
  * <p>
  * Every block is lit as if in full daylight, so a preview looks the same whatever time it is and wherever the build
  * stands; the world's light plays no part. Grass, leaves and the like take their colour from the biome the player is
@@ -89,10 +92,11 @@ public final class ThumbnailMesher {
 	 *
 	 * @param label    what the GPU buffer is called
 	 * @param pipeline what it is drawn with
-	 * @param textured    whether it is block geometry, drawn with the block atlas, rather than plain coloured boxes
+	 * @param setup    what says which texture it is drawn with, or null for the block atlas
+	 * @param textured    whether it has a texture at all, rather than being plain coloured boxes
 	 * @param translucent whether what is behind it shows through it, as through stained glass, ice or the change boxes
 	 */
-	record Layer(String label, RenderPipeline pipeline, boolean textured, boolean translucent, ByteBuffer vertices, int indexCount) {
+	record Layer(String label, RenderPipeline pipeline, @Nullable RenderSetup setup, boolean textured, boolean translucent, ByteBuffer vertices, int indexCount) {
 	}
 
 	/** Opacity of the boxes marking changed blocks, see {@link #mesh(BuildBox, BlockState[], byte[], Context)}. */
@@ -100,8 +104,14 @@ public final class ThumbnailMesher {
 	/** How far the boxes stand out from the blocks they mark, so they are drawn over the blocks' own faces. */
 	private static final float MARK_OUTSET = 0.02f;
 
-	/** The layers that have any geometry, solid first and translucent last. */
-	public record Result(List<Layer> layers) {
+	/**
+	 * The layers that have any geometry, solid first and translucent last, and the blocks still to be drawn on the render
+	 * thread, which {@link ThumbnailMesh#upload} does.
+	 *
+	 * @param blockEntities blocks with a renderer of their own, see {@link BlockEntityMesher}
+	 * @param tint          multiplied into their colours, as it has been into those of the layers
+	 */
+	public record Result(List<Layer> layers, List<BlockEntityMesher.Placed> blockEntities, int tint) {
 		/** Releases the vertices of a result that will never be uploaded. */
 		public void free() {
 			for (Layer layer : layers) {
@@ -123,58 +133,40 @@ public final class ThumbnailMesher {
 	}
 
 	/**
-	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order.
-	 *
-	 * @throws TooDetailedException if the mesh would have more than {@link #MAX_VERTICES} vertices
-	 */
-	static Result mesh(BuildBox extent, BlockState[] blocks, Context context) {
-		return mesh(extent, blocks, null, context);
-	}
-
-	/**
-	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, with a translucent box over every
+	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, their block entities holding what
+	 * {@code data} says by the same index, with a translucent box over every
 	 * block {@code marks} marks: by the same index, 0 for none, otherwise one more than the {@link ChangeKind} ordinal,
 	 * coloured as {@code /vcs changes} colours it. Faces between two boxes of the same kind are left out, so a whole wall
 	 * that changed is one tinted wall.
 	 *
 	 * @throws TooDetailedException if the mesh would have more than {@link #MAX_VERTICES} vertices
 	 */
-	static Result mesh(BuildBox extent, BlockState[] blocks, byte @Nullable [] marks, Context context) {
-		return mesh(extent, blocks, marks, context, false);
+	static Result mesh(BuildBox extent, BlockState[] blocks, Int2ObjectMap<CompoundTag> data, byte @Nullable [] marks, Context context) {
+		return mesh(extent, blocks, data, marks, context, false, () -> false);
 	}
 
 	/**
-	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, see-through: every face has its alpha
-	 * scaled down, so the copy a {@code /vcs place} is showing cannot be mistaken for blocks already in the world. Faces
+	 * Meshes {@code blocks}, which fill {@code extent} in {@link BuildBox} order, their block entities holding what
+	 * {@code data} says by the same index, see-through: every face has its alpha scaled down, so the copy a {@code /vcs place} is showing cannot be mistaken for blocks already in the world. Faces
 	 * keep their own layers, so {@link ThumbnailMesh#drawInLevel} can tell glass and the like, which must not hide what
-	 * is behind them, from the rest.
+	 * is behind them, from the rest. Given up as soon as {@code cancelled} says so, which it is asked every
+	 * {@link #CANCEL_CHECK} blocks.
 	 *
-	 * @throws TooDetailedException if the mesh would have more than {@link #MAX_VERTICES} vertices
-	 */
-	public static Result meshSeeThrough(BuildBox extent, BlockState[] blocks, Context context) {
-		return meshSeeThrough(extent, blocks, context, () -> false);
-	}
-
-	/**
-	 * {@link #meshSeeThrough(BuildBox, BlockState[], Context)}, given up as soon as {@code cancelled} says so, which
-	 * it is asked every {@link #CANCEL_CHECK} blocks.
-	 *
+	 * @throws TooDetailedException  if the mesh would have more than {@link #MAX_VERTICES} vertices
 	 * @throws CancellationException if it was given up
 	 */
-	public static Result meshSeeThrough(BuildBox extent, BlockState[] blocks, Context context, BooleanSupplier cancelled) {
-		return mesh(extent, blocks, null, context, true, cancelled);
+	public static Result meshSeeThrough(BuildBox extent, BlockState[] blocks, Int2ObjectMap<CompoundTag> data, Context context, BooleanSupplier cancelled) {
+		return mesh(extent, blocks, data, null, context, true, cancelled);
 	}
 
-	private static Result mesh(BuildBox extent, BlockState[] blocks, byte @Nullable [] marks, Context context, boolean seeThrough) {
-		return mesh(extent, blocks, marks, context, seeThrough, () -> false);
-	}
-
-	private static Result mesh(BuildBox extent, BlockState[] blocks, byte @Nullable [] marks, Context context, boolean seeThrough,
-							   BooleanSupplier cancelled) {
+	private static Result mesh(BuildBox extent, BlockState[] blocks, Int2ObjectMap<CompoundTag> data, byte @Nullable [] marks, Context context,
+							   boolean seeThrough, BooleanSupplier cancelled) {
 		VersionBlocks level = new VersionBlocks(extent, blocks, context.lighting(), context.biome());
 		ModelBlockRenderer renderer = new ModelBlockRenderer(context.ambientOcclusion(), true, context.colors());
 		Map<ChunkSectionLayer, ByteBufferBuilder> buffers = new EnumMap<>(ChunkSectionLayer.class);
 		Map<ChunkSectionLayer, BufferBuilder> builders = new EnumMap<>(ChunkSectionLayer.class);
+
+		List<BlockEntityMesher.Placed> blockEntities = new ArrayList<>();
 
 		int[] vertices = {0};
 		BlockQuadOutput output = (x, y, z, quad, instance) -> {
@@ -204,6 +196,9 @@ public final class ThumbnailMesher {
 					continue;
 				}
 				BlockPos at = extent.pos(index);
+				if (state.hasBlockEntity()) {
+					blockEntities.add(new BlockEntityMesher.Placed(at.subtract(min), state, data.get(index)));
+				}
 				pos.set(at);
 				renderer.tesselateBlock(
 					ModelBlockRenderer.forceOpaque(context.cutoutLeaves(), state) ? opaqueOutput : output,
@@ -217,7 +212,7 @@ public final class ThumbnailMesher {
 				for (ChunkSectionLayer layer : ChunkSectionLayer.values()) {
 					BufferBuilder builder = builders.get(layer);
 					if (builder != null) {
-						copy(builder, "MCVCS preview " + layer.label(), pipeline(layer), true, layer == ChunkSectionLayer.TRANSLUCENT, layers);
+						copy(builder, "MCVCS preview " + layer.label(), pipeline(layer), null, true, layer == ChunkSectionLayer.TRANSLUCENT, layers);
 					}
 				}
 				if (marks != null) {
@@ -225,15 +220,15 @@ public final class ThumbnailMesher {
 						BufferBuilder builder = new BufferBuilder(buffer, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_COLOR);
 						if (marks(extent, marks, builder, vertices)) {
 							// Translucent, so drawn after the blocks: the blocks they cover show through them.
-							copy(builder, "MCVCS preview changes", RenderPipelines.DEBUG_FILLED_BOX, false, true, layers);
+							copy(builder, "MCVCS preview changes", RenderPipelines.DEBUG_FILLED_BOX, null, false, true, layers);
 						}
 					}
 				}
 			} catch (RuntimeException e) {
-				new Result(layers).free();
+				new Result(layers, List.of(), -1).free();
 				throw e;
 			}
-			return new Result(List.copyOf(layers));
+			return new Result(List.copyOf(layers), List.copyOf(blockEntities), seeThrough ? SEE_THROUGH_TINT : -1);
 		} finally {
 			BlockModelLighter.clearCache();
 			buffers.values().forEach(ByteBufferBuilder::close);
@@ -241,7 +236,7 @@ public final class ThumbnailMesher {
 	}
 
 	/** Copies what {@code builder} holds, if anything, into memory of its own as one more of {@code layers}. */
-	private static void copy(BufferBuilder builder, String label, RenderPipeline pipeline, boolean textured, boolean translucent, List<Layer> layers) {
+	static void copy(BufferBuilder builder, String label, RenderPipeline pipeline, @Nullable RenderSetup setup, boolean textured, boolean translucent, List<Layer> layers) {
 		try (MeshData mesh = builder.build()) {
 			if (mesh == null) {
 				return;
@@ -249,7 +244,7 @@ public final class ThumbnailMesher {
 			ByteBuffer source = mesh.vertexBuffer();
 			ByteBuffer copy = MemoryUtil.memAlloc(source.remaining());
 			MemoryUtil.memCopy(source, copy);
-			layers.add(new Layer(label, pipeline, textured, translucent, copy, mesh.drawState().indexCount()));
+			layers.add(new Layer(label, pipeline, setup, textured, translucent, copy, mesh.drawState().indexCount()));
 		}
 	}
 

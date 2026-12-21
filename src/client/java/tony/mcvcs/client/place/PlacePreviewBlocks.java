@@ -12,12 +12,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 
-import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxSnapshot;
 import tony.mcvcs.build.BuildBox;
@@ -46,7 +44,7 @@ import tony.mcvcs.client.preview.PreviewManager;
  * A copy with more faces than {@link ThumbnailMesher#MAX_VERTICES} allows is drawn coarser: cubes of 2, 4 and so on
  * blocks a side each drawn as one block, see {@link PreviewGrid}. Meshing the same copy again starts at the coarseness
  * that did last time, a turn changing neither how many blocks it has nor, much, how many faces. Every face is lit
- * fully, the world's light plays no part, and fluids and block entities are left out, as in the builds overlay. Only
+ * fully, the world's light plays no part, and fluids are left out, as in the builds overlay. Only
  * touched from the render thread, which is the client thread, except for the meshing itself.
  */
 public final class PlacePreviewBlocks {
@@ -96,8 +94,10 @@ public final class PlacePreviewBlocks {
 	}
 
 	public static void register() {
-		// Once the world's translucent blocks are drawn and their render pass is closed, so the mesh can open its own.
-		LevelRenderEvents.END_MAIN.register(PlacePreviewBlocks::draw);
+		// Once the world's own render pass is closed, so the mesh can open its own, and while its depth is still there to
+		// hide the copy behind blocks: END_MAIN comes after the pass for always-on-top gizmos (the copy's label among
+		// them), which clears that depth.
+		LevelRenderEvents.AFTER_RENDER_PASS.register(PlacePreviewBlocks::draw);
 		// GPU memory can only be freed on the render thread, which is the client thread.
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			if (client.isSameThread()) {
@@ -216,7 +216,7 @@ public final class PlacePreviewBlocks {
 				}
 				// Laid out here rather than when the copy was turned: a copy can be millions of blocks.
 				BoxSnapshot laid = preview.layout();
-				meshed = mesh(laid.box(), laid.blocks(), context, start, cancelled);
+				meshed = mesh(laid, context, start, cancelled);
 			} catch (CancellationException e) {
 				return;
 			} catch (RuntimeException e) {
@@ -247,22 +247,20 @@ public final class PlacePreviewBlocks {
 	}
 
 	/**
-	 * Meshes {@code blocks}, which fill {@code extent}, as finely as {@link ThumbnailMesher#MAX_VERTICES} allows, but
+	 * Meshes {@code copy} as finely as {@link ThumbnailMesher#MAX_VERTICES} allows, but
 	 * no finer than {@code start}; null if not even {@link #MAX_SCALE} is coarse enough.
 	 *
 	 * @throws CancellationException if {@code cancelled} says the mesh is no longer wanted
 	 */
-	private static @Nullable Meshed mesh(BuildBox extent, BlockState[] blocks, ThumbnailMesher.Context context, int start,
+	private static @Nullable Meshed mesh(BoxSnapshot copy, ThumbnailMesher.Context context, int start,
 										 BooleanSupplier cancelled) {
 		for (int scale = start; scale <= MAX_SCALE; scale *= 2) {
 			if (cancelled.getAsBoolean()) {
 				throw new CancellationException();
 			}
-			BuildBox grid = scale == 1 ? extent : PreviewGrid.grid(extent, scale);
-			BlockState[] cells = scale == 1 ? blocks
-				: PreviewGrid.sample(new BoxSnapshot(extent, blocks, Int2ObjectMaps.emptyMap()), extent, scale, cancelled).blocks();
+			BoxSnapshot grid = scale == 1 ? copy : PreviewGrid.sample(copy, copy.box(), scale, cancelled);
 			try {
-				return new Meshed(ThumbnailMesher.meshSeeThrough(grid, cells, context, cancelled), grid, scale);
+				return new Meshed(ThumbnailMesher.meshSeeThrough(grid.box(), grid.blocks(), grid.blockEntities(), context, cancelled), grid.box(), scale);
 			} catch (ThumbnailMesher.TooDetailedException e) {
 				MCVCS.LOGGER.info("The copy being placed has more than {} vertices at 1:{}, drawing it coarser", ThumbnailMesher.MAX_VERTICES, scale);
 			}

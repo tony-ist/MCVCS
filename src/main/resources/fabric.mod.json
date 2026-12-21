@@ -30,6 +30,10 @@
 		{
 			"config": "mcvcs.client.mixins.json",
 			"environment": "client"
+		},
+		{
+			"config": "mcvcs.sodium.mixins.json",
+			"environment": "client"
 		}
 	],
 	"depends": {

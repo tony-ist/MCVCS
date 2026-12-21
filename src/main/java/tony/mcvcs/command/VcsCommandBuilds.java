@@ -39,17 +39,17 @@ public final class VcsCommandBuilds {
 		ServerPlayer player = source.getPlayerOrException();
 		List<Build> builds = BuildRegistry.all(source.getServer());
 		if (builds.isEmpty()) {
-			source.sendFailure(Component.literal("No builds yet; create one with ").append(ChatButtons.template("/vcs create <buildname>")));
+			VcsMessages.failure(source, Component.literal("No builds yet; create one with ").append(ChatButtons.template("/vcs create <buildname>")));
 			return 0;
 		}
 
 		String selected = BuildRegistry.selected(player).map(BuildPlacement::label).orElse(null);
-		source.sendSuccess(() -> Component.literal(builds.size() + (builds.size() == 1 ? " build" : " builds") + ":"), false);
+		VcsMessages.success(source, () -> Component.literal(builds.size() + (builds.size() == 1 ? " build" : " builds") + ":"));
 		int placements = 0;
 		for (Build build : builds) {
-			source.sendSuccess(() -> buildLine(build), false);
+			VcsMessages.success(source, () -> buildLine(build));
 			for (BuildPlacement placement : BuildPlacement.allOf(build)) {
-				source.sendSuccess(() -> placementLine(placement, placement.label().equals(selected)), false);
+				VcsMessages.success(source, () -> placementLine(placement, placement.label().equals(selected)));
 				placements++;
 			}
 		}

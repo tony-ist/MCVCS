@@ -16,13 +16,13 @@ import net.minecraft.client.gui.screens.LoadingDotsText;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Build;
 import tony.mcvcs.build.ClientPlacement;
 import tony.mcvcs.client.diff.DiffHighlightRenderer;
@@ -36,7 +36,7 @@ import tony.mcvcs.network.CommitPreviewPayload;
  * holds; below that, the blocks in its box turn as the new version would look, the added and changed ones tinted, and boxes
  * where blocks were removed, in the colors {@code /vcs changes} uses, as the settings give them. Dragging the preview
  * turns it by hand. {@code Commit} closes the window and the overlay and runs {@code /vcs save}, with the tag typed
- * if any, as if typed, or {@code /vcs fit} if {@code Fit bounding box} is ticked; it is greyed out while nothing changed
+ * if any, as if typed, or {@code /vcs fit} if {@code Fit bounding box} is ticked, as it is at first; it is greyed out while nothing changed
  * and the box is not to be fitted. {@code Show modified blocks} closes both and runs
  * {@code /vcs changes}, which highlights the changes in the world. {@code Cancel}, Escape or a click outside the window
  * goes back to the overlay.
@@ -74,7 +74,7 @@ public final class CommitScreen extends Screen {
 	private @Nullable Button commit;
 	private @Nullable Button showModified;
 	/** Whether the box is fitted to the build before saving, with {@code /vcs fit} instead of {@code /vcs save}. */
-	private boolean fit;
+	private boolean fit = true;
 	/** How far the preview has been dragged round, in degrees, on top of how far it turns by itself. */
 	private float dragged;
 	private boolean dragging;
@@ -329,16 +329,12 @@ public final class CommitScreen extends Screen {
 		closeAndRun((fit ? "vcs fit" : "vcs save") + (tag.isEmpty() ? "" : " " + tag));
 	}
 
-	/** Closes the window and the overlay and runs {@code command} as if typed. */
+	/** Closes the window and the overlay and runs {@code command}. */
 	private void closeAndRun(String command) {
-		LocalPlayer player = minecraft == null ? null : minecraft.player;
 		if (minecraft != null) {
 			minecraft.gui.setScreen(null);
 		}
-		if (player != null) {
-			// Sent as a command, so the server checks the permission and answers in chat the way it does for the command.
-			player.connection.sendCommand(command);
-		}
+		OverlayCommandSender.run(command);
 	}
 
 	@Override

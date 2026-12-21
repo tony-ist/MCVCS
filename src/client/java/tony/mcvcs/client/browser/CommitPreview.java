@@ -27,7 +27,7 @@ public final class CommitPreview {
 	CommitPreview(ClientPlacement placement, boolean marked) {
 		this.placement = placement;
 		this.marked = marked;
-		this.thumbnail = new Thumbnail(new Thumbnail.Key(placement.build(), CommitPreviewPayload.VERSION, placement.box()));
+		this.thumbnail = new Thumbnail(new Thumbnail.Key(placement.build(), CommitPreviewPayload.VERSION, placement.box(), 0));
 	}
 
 	boolean marked() {

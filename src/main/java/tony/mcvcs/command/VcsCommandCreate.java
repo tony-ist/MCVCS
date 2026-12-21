@@ -14,11 +14,13 @@ import net.minecraft.server.level.ServerPlayer;
 import tony.mcvcs.MCVCS;
 import tony.mcvcs.build.BoxExpansion;
 import tony.mcvcs.build.Build;
+import tony.mcvcs.build.BuildAuthor;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.BuildPlacement;
 import tony.mcvcs.build.BuildRegistry;
 import tony.mcvcs.build.Placement;
 import tony.mcvcs.network.ChatButtons;
+import tony.mcvcs.network.OverlayCommands;
 
 /**
  * {@code /vcs create <buildname> [placementname] [-b]}: turns the block the player clicks next, and everything connected
@@ -54,11 +56,11 @@ public final class VcsCommandCreate {
 		ServerPlayer player = source.getPlayerOrException();
 		String buildName = PendingClick.creating(player);
 		if (buildName == null) {
-			source.sendFailure(Component.literal("Nothing to cancel; you are not creating a build"));
+			VcsMessages.failure(source, Component.literal("Nothing to cancel; you are not creating a build"));
 			return 0;
 		}
 		PendingClick.disarm(player);
-		source.sendSuccess(() -> Component.literal("Stopped creating build ").append(VcsMessages.name(buildName)), false);
+		VcsMessages.success(source, () -> Component.literal("Stopped creating build ").append(VcsMessages.name(buildName)));
 		return 1;
 	}
 
@@ -71,8 +73,8 @@ public final class VcsCommandCreate {
 		}
 		PendingClick.arm(player, Component.literal("Hit any block of your build to save it as ").append(VcsMessages.name(buildName)), null, buildName,
 			(clicker, level, pos) -> createFromBlock(clicker, level, buildName, placementName, pos));
-		source.sendSuccess(() -> Component.literal("Hit any block of your build, or right-click it with an empty hand, to save it as ")
-			.append(VcsMessages.name(buildName)).append("; everything touching that block is saved"), false);
+		VcsMessages.success(source, () -> Component.literal("Hit any block of your build, or right-click it with an empty hand, to save it as ")
+			.append(VcsMessages.name(buildName)).append("; everything touching that block is saved"));
 		return 1;
 	}
 
@@ -88,8 +90,8 @@ public final class VcsCommandCreate {
 		}
 		PendingClick.arm(player, Component.literal("Hit one corner of ").append(VcsMessages.name(buildName)), null, buildName,
 			(clicker, level, first) -> armSecondCorner(clicker, level, buildName, placementName, first));
-		source.sendSuccess(() -> Component.literal("Hit two opposite corners, or right-click them with an empty hand, to save everything between them as ")
-			.append(VcsMessages.name(buildName)), false);
+		VcsMessages.success(source, () -> Component.literal("Hit two opposite corners, or right-click them with an empty hand, to save everything between them as ")
+			.append(VcsMessages.name(buildName)));
 		return 1;
 	}
 
@@ -98,12 +100,12 @@ public final class VcsCommandCreate {
 		PendingClick.arm(player, Component.literal("Now hit the opposite corner of ").append(VcsMessages.name(buildName)), first, buildName, (clicker, level, second) -> {
 			CommandSourceStack source = clicker.createCommandSourceStack();
 			if (level != firstLevel) {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: its corners are in different dimensions"));
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: its corners are in different dimensions"));
 				return;
 			}
 			BuildBox box = new BuildBox(first, first).union(new BuildBox(second, second));
 			if (box.volume() > BoxExpansion.MAX_VOLUME) {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: its box of " + box.volume()
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: its box of " + box.volume()
 					+ " blocks is over the limit of " + BoxExpansion.MAX_VOLUME + " blocks"));
 				return;
 			}
@@ -143,7 +145,7 @@ public final class VcsCommandCreate {
 		}
 		BoxExpansion expansion = BoxExpansion.of(new BuildBox(pos, pos), level);
 		if (!expansion.enclosed()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: the blocks touching " + pos.toShortString()
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" was not created: the blocks touching " + pos.toShortString()
 				+ " go past the limit of " + BoxExpansion.MAX_VOLUME + " blocks; surround your build with air so it touches nothing else"));
 			return;
 		}
@@ -164,10 +166,14 @@ public final class VcsCommandCreate {
 		Optional<Build> taken = BuildRegistry.findIgnoringCase(source.getServer(), buildName);
 		if (taken.isPresent()) {
 			Build existing = taken.get();
-			if (existing.placements().isEmpty()) {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; put it in this world with ").append(ChatButtons.command("/vcs place " + existing.name())).append(", or choose another name"));
+			if (OverlayCommands.fromOverlay(source)) {
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; ")
+					.append(VcsMessages.clickInOverlay(existing.placements().isEmpty() ? "Place on it to put it in this world" : "Select on it"))
+					.append(", or choose another name"));
+			} else if (existing.placements().isEmpty()) {
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; put it in this world with ").append(ChatButtons.command("/vcs place " + existing.name())).append(", or choose another name"));
 			} else {
-				source.sendFailure(Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; select it with ").append(ChatButtons.command("/vcs select " + existing.name())).append(", or choose another name"));
+				VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(existing.name())).append(" already exists; select it with ").append(ChatButtons.command("/vcs select " + existing.name())).append(", or choose another name"));
 			}
 			return false;
 		}
@@ -178,7 +184,7 @@ public final class VcsCommandCreate {
 	static boolean isNameValid(CommandSourceStack source, String buildName) {
 		// The name becomes a folder on disk, so it has to be checked before anything is written under it.
 		if (!Build.isValidNewName(buildName)) {
-			source.sendFailure(Component.literal("Build name ").append(VcsMessages.name(buildName)).append(" is not allowed: " + NAME_RULE));
+			VcsMessages.failure(source, Component.literal("Build name ").append(VcsMessages.name(buildName)).append(" is not allowed: " + NAME_RULE));
 			return false;
 		}
 		return true;
@@ -187,7 +193,7 @@ public final class VcsCommandCreate {
 	/** Whether {@code placementName} is well-formed; the source is told why otherwise. */
 	static boolean isPlacementNameValid(CommandSourceStack source, String placementName) {
 		if (!Build.isValidNewName(placementName)) {
-			source.sendFailure(Component.literal("Copy name ").append(VcsMessages.name(placementName)).append(" is not allowed: " + NAME_RULE));
+			VcsMessages.failure(source, Component.literal("Copy name ").append(VcsMessages.name(placementName)).append(" is not allowed: " + NAME_RULE));
 			return false;
 		}
 		return true;
@@ -200,12 +206,12 @@ public final class VcsCommandCreate {
 	private static int create(CommandSourceStack source, ServerPlayer player, String buildName, String placementName, ServerLevel level, BuildBox box) {
 		// Build space starts at version 1's minimum corner, so the first placement's origin is where that corner sits.
 		BuildPlacement placement = new BuildPlacement(
-			new Build(buildName, Build.worldOf(source.getServer()), 1, Map.of(1, box.relativeTo(box.min())), Map.of()),
+			new Build(buildName, BuildAuthor.of(player), Build.worldOf(source.getServer()), 1, Map.of(1, box.relativeTo(box.min())), Map.of()),
 			placementName, new Placement(level.dimension(), box.min(), 1));
 		// Every block belongs to at most one placement, so a box that overlaps one in this dimension is refused.
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), placement.dimension(), box, null);
 		if (overlapping.isPresent()) {
-			source.sendFailure(Component.literal("Build ").append(VcsMessages.name(buildName)).append(" would overlap ").append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
+			VcsMessages.failure(source, Component.literal("Build ").append(VcsMessages.name(buildName)).append(" would overlap ").append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
 			return 0;
 		}
 		Build build = placement.applied();
@@ -214,12 +220,12 @@ public final class VcsCommandCreate {
 			BuildSaver.save(player, placement.in(build), level);
 			BuildRegistry.select(player, build, placementName);
 
-			source.sendSuccess(() -> Component.literal("Created build ").append(VcsMessages.name(buildName))
-				.append(" v1 (" + VcsMessages.size(box) + ", " + box.volume() + " blocks)"), false);
+			VcsMessages.success(source, () -> Component.literal("Created build ").append(VcsMessages.name(buildName))
+				.append(" v1 (" + VcsMessages.size(box) + ", " + box.volume() + " blocks)"));
 			return 1;
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to create build '{}' from {} for {}", buildName, box, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save: " + e.getMessage()));
 			return 0;
 		}
 	}

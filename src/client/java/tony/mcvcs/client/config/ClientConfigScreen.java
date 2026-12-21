@@ -13,21 +13,26 @@ import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import tony.mcvcs.diff.ChangeKind;
 
 /**
- * The settings of {@link ClientConfig} as a vanilla options screen, opened by Mod Menu's Config button. The settings
+ * The settings of {@link ClientConfig} as a vanilla options screen, opened by the builds overlay's Settings item and by
+ * Mod Menu's Config button. The settings
  * are saved to the file and put in force when the screen is closed, however it is closed.
  * <p>
  * The turning speed is set in whole degrees per second, and the auto download limit picked from a few steps, keeping
  * any other value the file holds among them. A setting left untouched keeps the exact value the file gave it. The
- * colors of the highlighted changes each open a {@link ColorPickerScreen}, which comes back here.
+ * colors of the highlighted changes each open a {@link ColorPickerScreen}, which comes back here. Reset to Defaults
+ * puts every setting back to its default, once confirmed.
  */
 public final class ClientConfigScreen extends OptionsSubScreen {
 	/** Auto download limits to pick from: never, a power of ten in between, and always. */
@@ -38,13 +43,16 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	private final OptionInstance<Boolean> showSelectionBox;
 	private final OptionInstance<Integer> changesOpacity;
 	private final OptionInstance<Boolean> changesOnTop;
+	private final OptionInstance<Boolean> liveChanges;
 	private final OptionInstance<Integer> rotationSpeed;
 	private final OptionInstance<Integer> cellSize;
 	private final OptionInstance<Integer> autoDownloadLimit;
+	private final OptionInstance<Boolean> showGroups;
 	/** The colors (RGB) each kind of change is highlighted in, as picked so far. */
 	private final Map<ChangeKind, Integer> colors = new EnumMap<>(ChangeKind.class);
 	/** The buttons opening the color picker, laid out anew with the list. */
 	private final Map<ChangeKind, ColorButton> colorButtons = new EnumMap<>(ChangeKind.class);
+	private @Nullable Button resetButton;
 
 	public ClientConfigScreen(Screen parent) {
 		super(parent, Minecraft.getInstance().options, Component.translatable("options.mcvcs.title"));
@@ -61,6 +69,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			initial.changesOpacity(), value -> {});
 		changesOnTop = OptionInstance.createBoolean("options.mcvcs.changes_on_top",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.changes_on_top.tooltip")), initial.changesOnTop());
+		liveChanges = OptionInstance.createBoolean("options.mcvcs.live_changes",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.live_changes.tooltip")), initial.liveChanges());
 		rotationSpeed = new OptionInstance<>("options.mcvcs.rotation_speed",
 			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.rotation_speed.tooltip")),
 			(caption, value) -> Options.genericValueLabel(caption, Component.translatable("options.mcvcs.rotation_speed.value", value)),
@@ -76,6 +86,8 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			(caption, value) -> Options.genericValueLabel(caption, autoDownloadLabel(value)),
 			new OptionInstance.SliderableEnum<>(autoDownloadSteps(initial.autoDownloadLimit()), Codec.INT),
 			initial.autoDownloadLimit(), value -> {});
+		showGroups = OptionInstance.createBoolean("options.mcvcs.show_groups",
+			OptionInstance.cachedConstantTooltip(Component.translatable("options.mcvcs.show_groups.tooltip")), initial.showGroups());
 		for (ChangeKind kind : ChangeKind.values()) {
 			colors.put(kind, initial.color(kind));
 		}
@@ -87,7 +99,7 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 			return;
 		}
 		list.addHeader(Component.translatable("options.mcvcs.world"));
-		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop);
+		list.addSmall(showLabels, showSelectionBox, changesOpacity, changesOnTop, liveChanges);
 		list.addHeader(Component.translatable("options.mcvcs.colors"));
 		List<AbstractWidget> buttons = new ArrayList<>();
 		for (ChangeKind kind : ChangeKind.values()) {
@@ -98,7 +110,43 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 		}
 		list.addSmall(buttons);
 		list.addHeader(Component.translatable("options.mcvcs.overlay"));
-		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit);
+		list.addSmall(rotationSpeed, cellSize, autoDownloadLimit, showGroups);
+	}
+
+	/** Reset to Defaults left of Done, as the key binds screen has Reset Keys. */
+	@Override
+	protected void addFooter() {
+		LinearLayout footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
+		resetButton = footer.addChild(Button.builder(Component.translatable("options.mcvcs.reset"), button -> confirmReset()).build());
+		footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).build());
+	}
+
+	/**
+	 * Asks before putting every setting back to its default. Yes saves the defaults and opens this screen afresh
+	 * showing them; No comes back here with the settings as they were picked.
+	 */
+	private void confirmReset() {
+		Minecraft client = minecraft;
+		if (client == null) {
+			return;
+		}
+		if (list != null) {
+			list.applyUnsavedChanges();
+		}
+		client.gui.setScreen(new ConfirmScreen(reset -> {
+			if (reset) {
+				ClientConfig.save(ClientConfig.Settings.DEFAULT);
+				client.gui.setScreen(new ClientConfigScreen(lastScreen));
+			} else {
+				client.gui.setScreen(this);
+			}
+		}, Component.translatable("options.mcvcs.reset.title"), Component.translatable("options.mcvcs.reset.message"),
+			Component.translatable("options.mcvcs.reset.confirm"), CommonComponents.GUI_CANCEL));
+	}
+
+	/** Where the Reset to Defaults button is laid out now, for tests to click; null if nowhere. */
+	public @Nullable ScreenRectangle resetButton() {
+		return resetButton == null ? null : resetButton.getRectangle();
 	}
 
 	private static Component colorName(ChangeKind kind) {
@@ -142,13 +190,19 @@ public final class ClientConfigScreen extends OptionsSubScreen {
 	public ClientConfig.Settings settings() {
 		// The slider shows whole degrees; one left where it started keeps the fraction the file may have given.
 		double speed = rotationSpeed.get() == Math.round(initial.rotationSpeed()) ? initial.rotationSpeed() : rotationSpeed.get();
-		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(), changesOnTop.get(),
-			colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
+		return new ClientConfig.Settings(speed, cellSize.get(), autoDownloadLimit.get(), showGroups.get(), showLabels.get(), showSelectionBox.get(), changesOpacity.get(),
+			changesOnTop.get(), liveChanges.get(), colors.get(ChangeKind.ADDED), colors.get(ChangeKind.REMOVED), colors.get(ChangeKind.CHANGED));
 	}
 
 	/** Where the toggle for {@link ClientConfig.Settings#showLabels} is laid out now, for tests to click; null if nowhere. */
 	public @Nullable ScreenRectangle showLabelsButton() {
 		AbstractWidget widget = list == null ? null : list.findOption(showLabels);
+		return widget == null ? null : widget.getRectangle();
+	}
+
+	/** Where the toggle for {@link ClientConfig.Settings#showGroups} is laid out now, for tests to click; null if nowhere. */
+	public @Nullable ScreenRectangle showGroupsButton() {
+		AbstractWidget widget = list == null ? null : list.findOption(showGroups);
 		return widget == null ? null : widget.getRectangle();
 	}
 

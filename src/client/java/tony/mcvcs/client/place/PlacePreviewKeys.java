@@ -3,6 +3,7 @@ package tony.mcvcs.client.place;
 import java.util.Optional;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -13,11 +14,13 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.KeybindResolver;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import tony.mcvcs.client.OverlayCommandSender;
 import tony.mcvcs.build.Orientation;
 import tony.mcvcs.client.place.PlacePreviewStatus.Status;
 import tony.mcvcs.client.preview.PlacePreview;
@@ -91,6 +94,8 @@ public final class PlacePreviewKeys {
 	 */
 	public static final KeyMapping SCROLL = key("place_scroll", InputConstants.KEY_LALT);
 
+	private static final KeyMapping[] KEYS = {AWAY, CLOSER, LEFT, RIGHT, UP, DOWN, CONFIRM, SCROLL};
+
 	/**
 	 * The axis the wheel moves the copy along while {@link #SCROLL} is held, picked when it was pressed.
 	 *
@@ -147,10 +152,20 @@ public final class PlacePreviewKeys {
 
 	/** Must run from the client entrypoint: key mappings can only be added before the options are loaded. */
 	public static void register() {
-		for (KeyMapping key : new KeyMapping[] {AWAY, CLOSER, LEFT, RIGHT, UP, DOWN, CONFIRM, SCROLL}) {
+		for (KeyMapping key : KEYS) {
 			KeyMappingHelper.registerKeyMapping(key);
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(PlacePreviewKeys::tick);
+		// Chat messages from the server name these keys too, and are to call them what keyName does. The game sets its
+		// own resolver while it starts, so ours goes in after that and leaves every other key to it.
+		ClientLifecycleEvents.CLIENT_STARTED.register(client -> KeybindResolver.setKeyResolver(name -> {
+			for (KeyMapping key : KEYS) {
+				if (key.getName().equals(name)) {
+					return () -> keyName(key);
+				}
+			}
+			return KeyMapping.createNameSupplier(name);
+		}));
 	}
 
 	private static void tick(Minecraft client) {
@@ -348,8 +363,7 @@ public final class PlacePreviewKeys {
 			player.sendOverlayMessage(Component.literal(REFUSED + reason).withStyle(ChatFormatting.RED));
 			return;
 		}
-		// Sent as if typed, so the server checks the permission and answers in chat the way it does for the command.
-		player.connection.sendCommand(CONFIRM_COMMAND);
+		OverlayCommandSender.run(CONFIRM_COMMAND);
 	}
 
 	/** Why the copy being shown cannot be placed where it stands, or null if it can, or no copy is shown, or the client cannot tell. */

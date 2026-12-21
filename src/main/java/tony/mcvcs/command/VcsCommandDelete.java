@@ -49,7 +49,10 @@ public final class VcsCommandDelete {
 	private record Pending(Build build, boolean clear) {
 	}
 
-	static final VcsHelp HELP = new VcsHelp("delete", "/vcs delete <buildname> [" + CLEAR + "]",
+	/** The subcommand's literal; the builds overlay looks for it to tell whether the server lets the player delete. */
+	public static final String NAME = "delete";
+
+	static final VcsHelp HELP = new VcsHelp(NAME, "/vcs " + NAME + " <buildname> [" + CLEAR + "]",
 		"delete a build and all its versions",
 		"Asks you to confirm with `/vcs confirmDelete`, then deletes the build and all its saved versions. Its blocks stay in the world unless you add " + CLEAR + ". Builds are shared by all your worlds, so it is deleted from all of them; blocks in other worlds always stay.",
 		new VcsHelp.Key(CLEAR, "also clear its blocks from this world"));
@@ -71,7 +74,7 @@ public final class VcsCommandDelete {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<Build> build = BuildRegistry.find(source.getServer(), buildName);
 		if (build.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(buildName)));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(buildName)));
 			return 0;
 		}
 
@@ -86,7 +89,7 @@ public final class VcsCommandDelete {
 			question.append(" ").append(Component.literal(otherWorldsWarning(otherWorlds)).withStyle(ChatFormatting.GOLD));
 		}
 		question.append(" Run ").append(ChatButtons.command("/vcs confirmDelete")).append(" to delete it.");
-		source.sendSuccess(() -> question, false);
+		VcsMessages.success(source, () -> question);
 		return 1;
 	}
 
@@ -106,7 +109,7 @@ public final class VcsCommandDelete {
 		MinecraftServer server = source.getServer();
 		Pending pending = PENDING_DELETES.remove(player.getUUID());
 		if (pending == null) {
-			source.sendFailure(Component.literal("Nothing to confirm; run ").append(ChatButtons.template("/vcs delete <buildname>")).append(" first"));
+			VcsMessages.failure(source, Component.literal("Nothing to confirm; run ").append(ChatButtons.template("/vcs delete <buildname>")).append(" first"));
 			return 0;
 		}
 
@@ -114,7 +117,7 @@ public final class VcsCommandDelete {
 		// The build may have gone, or the player moved to another world, since they asked.
 		Optional<Build> current = BuildRegistry.find(server, build.name());
 		if (!build.isIn(server) || current.isEmpty()) {
-			source.sendFailure(Component.literal("No build named ").append(VcsMessages.name(build.name())));
+			VcsMessages.failure(source, Component.literal("No build named ").append(VcsMessages.name(build.name())));
 			return 0;
 		}
 
@@ -124,7 +127,7 @@ public final class VcsCommandDelete {
 			for (BuildPlacement placement : BuildPlacement.allOf(build)) {
 				ServerLevel level = server.getLevel(placement.dimension());
 				if (level == null) {
-					source.sendFailure(VcsMessages.missingDimension(placement).append("; nothing was deleted"));
+					VcsMessages.failure(source, VcsMessages.missingDimension(placement).append("; nothing was deleted"));
 					return 0;
 				}
 				// The way a checkout empties a box: without block updates.
@@ -132,24 +135,13 @@ public final class VcsCommandDelete {
 			}
 		}
 
-		// Anyone previewing or diffing a placement of the build is looking at a version that is about to disappear.
-		for (ServerPlayer other : server.getPlayerList().getPlayers()) {
-			if (BuildRegistry.selected(other).filter(selected -> selected.build().name().equals(pending.build().name())).isEmpty()) {
-				continue;
-			}
-			if (PreviewSender.canSend(other)) {
-				PreviewSender.clear(other);
-			}
-			if (DiffSender.canSend(other)) {
-				DiffSender.clear(other);
-			}
-		}
+		clearViews(server, build.name());
 
 		try {
 			BuildStorage.delete(build.name());
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to delete build '{}' for {}", build.name(), player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to delete build: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to delete build: " + e.getMessage()));
 			// Whatever was removed before the failure is gone for everyone, so the clients must hear about it anyway.
 			BuildSync.broadcast(server);
 			return 0;
@@ -159,9 +151,26 @@ public final class VcsCommandDelete {
 		BuildSync.broadcast(server);
 
 		Build deleted = build;
-		source.sendSuccess(() -> Component.literal("Deleted build ").append(VcsMessages.name(deleted.name())).append(" and its " + deleted.version()
-			+ (deleted.version() == 1 ? " version" : " versions")), false);
+		VcsMessages.success(source, () -> Component.literal("Deleted build ").append(VcsMessages.name(deleted.name())).append(" and its " + deleted.version()
+			+ (deleted.version() == 1 ? " version" : " versions")));
 		return 1;
 	}
 
+	/**
+	 * Stops the previews and diffs of everyone who has a placement of the build called {@code name} selected: they may
+	 * be looking at a version that is about to disappear.
+	 */
+	static void clearViews(MinecraftServer server, String name) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (BuildRegistry.selected(player).filter(selected -> selected.build().name().equals(name)).isEmpty()) {
+				continue;
+			}
+			if (PreviewSender.canSend(player)) {
+				PreviewSender.clear(player);
+			}
+			if (DiffSender.canSend(player)) {
+				DiffSender.clear(player);
+			}
+		}
+	}
 }

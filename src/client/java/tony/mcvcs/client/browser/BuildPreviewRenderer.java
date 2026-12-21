@@ -44,7 +44,7 @@ public final class BuildPreviewRenderer extends PictureInPictureRenderer<BuildPr
 	}
 
 	@Override
-	protected void renderToTexture(BuildPreviewRenderState state, PoseStack poseStack, SubmitNodeCollector collector) {
+	protected void renderToTexture(BuildPreviewRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector) {
 		// Drawn straight into the texture, already cleared by now, rather than submitted: the mesh stays on the GPU.
 		PictureInPictureRendererAccessor textures = (PictureInPictureRendererAccessor) (Object) this;
 		GpuTextureView color = textures.mcvcs$textureView();

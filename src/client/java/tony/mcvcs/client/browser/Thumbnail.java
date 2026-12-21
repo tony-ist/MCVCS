@@ -2,13 +2,17 @@ package tony.mcvcs.client.browser;
 
 import java.util.Arrays;
 
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import tony.mcvcs.build.BuildBox;
 import tony.mcvcs.build.PreviewGrid;
 import tony.mcvcs.network.ThumbnailBlocksPayload;
+import tony.mcvcs.network.VisibleData;
 
 /**
  * The preview of one version of one build, from the moment the overlay asks for it until it can be drawn. A version
@@ -44,14 +48,16 @@ public final class Thumbnail {
 	private int scale = 1;
 	/** The blocks received so far, filling {@link #grid}; null before the first and once meshed. */
 	private BlockState @Nullable [] blocks;
+	/** What can be seen of the block entities among the blocks, by the same index. */
+	private final Int2ObjectMap<CompoundTag> data = new Int2ObjectOpenHashMap<>();
 	private long received;
 	private @Nullable ThumbnailMesh mesh;
 
 	/**
-	 * Which preview this is. The extent is part of it because a deleted build's name can be taken again, and a new
-	 * build's v1 is not the old one's; extents that differ tell the two apart in all but the unluckiest case.
+	 * Which preview this is. When the version was saved is part of it because a version can be undone and its number
+	 * saved again, and a deleted build's name can be taken again; neither new version is the old one.
 	 */
-	public record Key(String build, int version, BuildBox extent) {
+	public record Key(String build, int version, BuildBox extent, long saved) {
 	}
 
 	Thumbnail(Key key) {
@@ -112,8 +118,23 @@ public final class Thumbnail {
 		grid = PreviewGrid.grid(extent, scale);
 		blocks = new BlockState[Math.toIntExact(grid.volume())];
 		Arrays.fill(blocks, Blocks.AIR.defaultBlockState());
+		data.clear();
 		received = 0;
 		state = State.DOWNLOADING;
+	}
+
+	/** Takes what can be seen of some of the block entities, which arrives before the blocks. */
+	void accept(VisibleData visible) {
+		if (state == State.DOWNLOADING) {
+			visible.into(data);
+		}
+	}
+
+	/** Hands over what can be seen of the block entities, by grid index, for the mesh made of the finished blocks. */
+	Int2ObjectMap<CompoundTag> takeData() {
+		Int2ObjectMap<CompoundTag> taken = new Int2ObjectOpenHashMap<>(data);
+		data.clear();
+		return taken;
 	}
 
 	/**
@@ -143,9 +164,14 @@ public final class Thumbnail {
 		return target;
 	}
 
-	/** The mesh has been built and uploaded. */
-	void ready(ThumbnailMesh mesh) {
+	/**
+	 * The mesh has been built and uploaded, from {@code grid} at {@code scale}: the grid the server sent, or a coarser
+	 * one of it when that had too many faces.
+	 */
+	void ready(ThumbnailMesh mesh, BuildBox grid, int scale) {
 		this.mesh = mesh;
+		this.grid = grid;
+		this.scale = scale;
 		state = State.READY;
 	}
 

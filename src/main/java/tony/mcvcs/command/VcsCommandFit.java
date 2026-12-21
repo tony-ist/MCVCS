@@ -51,7 +51,7 @@ public final class VcsCommandFit {
 		ServerPlayer player = source.getPlayerOrException();
 		Optional<BuildPlacement> selected = BuildRegistry.selected(player);
 		if (selected.isEmpty()) {
-			source.sendFailure(VcsMessages.noPlacementSelected());
+			VcsMessages.failure(source, VcsMessages.noPlacementSelected());
 			return 0;
 		}
 
@@ -59,26 +59,26 @@ public final class VcsCommandFit {
 		// Checked before anything is saved, so a tag that cannot be given leaves no untagged version behind.
 		Optional<MutableComponent> refusal = tag == null ? Optional.empty() : VcsCommandTag.refusal(placement.build(), tag);
 		if (refusal.isPresent()) {
-			source.sendFailure(refusal.get().append("; nothing was saved"));
+			VcsMessages.failure(source, refusal.get().append("; nothing was saved"));
 			return 0;
 		}
 		ServerLevel level = source.getServer().getLevel(placement.dimension());
 		if (level == null) {
-			source.sendFailure(VcsMessages.missingDimension(placement));
+			VcsMessages.failure(source, VcsMessages.missingDimension(placement));
 			return 0;
 		}
 
 		BuildBox box = placement.box();
 		BoxExpansion expansion = BoxExpansion.of(box, level);
 		if (!expansion.enclosed()) {
-			source.sendFailure(Component.empty().append(VcsMessages.placement(placement)).append(" touches blocks outside its box, but taking them in would grow it past the limit of "
-				+ BoxExpansion.MAX_VOLUME + " blocks; nothing was changed"));
+			VcsMessages.failure(source, Component.literal("Nothing was changed. Saving ").append(VcsMessages.placement(placement)).append(" would grow its box past the limit of "
+				+ BoxExpansion.MAX_VOLUME + " blocks. Is it floating in the air?"));
 			return 0;
 		}
 		// The grown box is enclosed by air, so trimming the air off its sides leaves one that is enclosed as well.
 		BuildBox fitted = BoxExpansion.nonAirWithin(expansion.to(), level);
 		if (fitted == null) {
-			source.sendFailure(Component.empty().append(VcsMessages.placement(placement)).append(" is empty; there is nothing to fit"));
+			VcsMessages.failure(source, Component.empty().append(VcsMessages.placement(placement)).append(" is empty; there is nothing to fit"));
 			return 0;
 		}
 		if (fitted.equals(box)) {
@@ -87,7 +87,7 @@ public final class VcsCommandFit {
 		// Every block belongs to at most one placement, so a box that reaches into another one is refused.
 		Optional<BuildPlacement> overlapping = BuildRegistry.overlapping(source.getServer(), placement.dimension(), fitted, placement);
 		if (overlapping.isPresent()) {
-			source.sendFailure(Component.literal("Fitting ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(fitted))
+			VcsMessages.failure(source, Component.literal("Fitting ").append(VcsMessages.placement(placement)).append(" to " + VcsMessages.size(fitted))
 				.append(" would overlap ").append(VcsMessages.placement(overlapping.get())).append(VcsMessages.NO_OVERLAP));
 			return 0;
 		}
@@ -102,15 +102,16 @@ public final class VcsCommandFit {
 
 		try {
 			BuildSaver.save(player, placement.in(build), level);
+			VcsCommandUndo.rememberSave(player, placement, version);
 			BuildRegistry.select(player, build, placement.name());
 
 			String verb = fitted.contains(box) ? "Expanded" : box.contains(fitted) ? "Shrank" : "Fitted";
-			source.sendSuccess(() -> Component.literal(verb + " ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "
-				+ VcsMessages.size(fitted) + " (" + fitted.volume() + " blocks) and saved it as " + committed.versionLabel(version)), false);
+			VcsMessages.success(source, () -> Component.literal(verb + " ").append(VcsMessages.placement(placement)).append(" from " + VcsMessages.size(box) + " (" + box.volume() + " blocks) to "
+				+ VcsMessages.size(fitted) + " (" + fitted.volume() + " blocks) and saved it as " + committed.versionLabel(version)));
 			return 1;
 		} catch (IOException e) {
 			MCVCS.LOGGER.error("Failed to fit '{}' to v{} for {}", placement.label(), version, player.getGameProfile().name(), e);
-			source.sendFailure(Component.literal("Failed to save: " + e.getMessage()));
+			VcsMessages.failure(source, Component.literal("Failed to save: " + e.getMessage()));
 			return 0;
 		}
 	}

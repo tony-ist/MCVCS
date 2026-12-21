@@ -9,6 +9,7 @@ import tony.mcvcs.command.VcsCommand;
 import tony.mcvcs.migration.Migrations;
 import tony.mcvcs.network.BuildBrowserSender;
 import tony.mcvcs.network.DiffSender;
+import tony.mcvcs.network.OverlayCommands;
 import tony.mcvcs.network.PreviewSender;
 import tony.mcvcs.network.BuildSync;
 import tony.mcvcs.network.VersionCheck;
@@ -30,6 +31,7 @@ public class MCVCS implements ModInitializer {
 		VcsCommand.register();
 		PendingClick.register();
 		VersionCheck.register();
+		OverlayCommands.register();
 	}
 
 	public static Identifier id(String path) {
