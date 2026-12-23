@@ -123,15 +123,16 @@ public final class PlacePreviewKeys {
 	private PlacePreviewKeys() {
 	}
 
-	/**
-	 * The key {@code mapping} is bound to, named the way players know it: a keypad digit reads {@code Numpad 5}, which
-	 * the game itself shows as a bare {@code 5}.
-	 */
+	/** The numpad digit keys, by digit. */
 	private static final int[] NUMPAD = {
 		InputConstants.KEY_NUMPAD0, InputConstants.KEY_NUMPAD1, InputConstants.KEY_NUMPAD2, InputConstants.KEY_NUMPAD3, InputConstants.KEY_NUMPAD4,
 		InputConstants.KEY_NUMPAD5, InputConstants.KEY_NUMPAD6, InputConstants.KEY_NUMPAD7, InputConstants.KEY_NUMPAD8, InputConstants.KEY_NUMPAD9
 	};
 
+	/**
+	 * The key {@code mapping} is bound to, named the way players know it: a keypad digit reads {@code Numpad 5}, which
+	 * the game itself shows as a bare {@code 5}.
+	 */
 	public static Component keyName(KeyMapping mapping) {
 		InputConstants.Key key = KeyMappingHelper.getBoundKeyOf(mapping);
 		int code = key.getValue();
