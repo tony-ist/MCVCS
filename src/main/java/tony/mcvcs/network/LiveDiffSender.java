@@ -45,8 +45,8 @@ import tony.mcvcs.diff.BuildDiff;
  * {@link DiffLivePayload}, whatever it does not know yet goes out in a {@link DiffUpdatePayload}. Nothing is watched
  * or sent while no diff is highlighted.
  * <p>
- * The hooks in {@code LevelChunkMixin} and {@code LevelMixin} report every block change; they cost one field read
- * while no diff is live. Only touched on the server thread.
+ * The hooks in {@code LevelChunkMixin}, {@code LevelMixin} and {@code ServerChunkCacheMixin} report every block change,
+ * some more than once; they cost one field read while no diff is live. Only touched on the server thread.
  */
 public final class LiveDiffSender {
 	/** Players whose client wants live changes. */
